@@ -157,7 +157,7 @@ Each has a test in §12.
 | --- | --- | --- | --- |
 | 1 | `Fields\Store` | Reads and writes the field definitions and core-field settings (one option) | WordPress |
 | 2 | `Fields\Definition` | Validates and sanitises one field: key, type, label, location, options, required | 1 |
-| 3 | `Fields\Protected` | The list of fields that cannot be removed or made optional; filterable only to add | WordPress |
+| 3 | `Fields\ProtectedFields` | The list of fields that cannot be removed or made optional; filterable only to add | WordPress |
 | 4 | `Classic\Filter` | `woocommerce_checkout_fields`: add, remove, require, relabel, priority | 1, 3 |
 | 5 | `Classic\Save` | Validates and saves values on `woocommerce_after_checkout_validation` and `woocommerce_checkout_create_order` | 1, 2 |
 | 6 | `Blocks\Register` | Registers added fields with the Additional Checkout Fields API on `woocommerce_init`; sets the three core-field options through filters | 1, 3 |
@@ -194,7 +194,7 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | Component (path) | Flows (§8) | Roles |
 | --- | --- | --- |
 | `src/Fields/Store`, `src/Fields/Definition` | F1, F2, F3 | administrator, shop_manager |
-| `src/Fields/Protected` | F2, F3 | administrator, shop_manager |
+| `src/Fields/ProtectedFields` | F2, F3 | administrator, shop_manager |
 | `src/Classic/Filter` | F1, F2, F4 | guest, customer |
 | `src/Classic/Save` | F5 | guest, customer |
 | `src/Blocks/Register` | F1, F3, F6 | guest, customer |
@@ -231,7 +231,7 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | --- | --- | --- |
 | P1 | nightly e2e on latest WooCommerce, both checkouts | Place an order with a required and an optional added field on each |
 | P2, §6 item 3 | e2e: scan admin and front pages | No notice, banner or pop-up of ours outside our screen |
-| P3, F2 | unit: `Fields\Protected`; e2e: POST hiding country | Refused; field present |
+| P3, F2 | unit: `Fields\ProtectedFields`; e2e: POST hiding country | Refused; field present |
 | P4, F3, F4 | e2e on block checkout | Fields appear; the three core fields hide and require; no drag handles |
 | P5 | e2e: Copy diagnostics | The block includes versions, the field list and the checkout type |
 | F1 | unit: `Definition` (types, 200-character label, duplicate key, 31st field, empty select) | Each refused or sanitised as written |
