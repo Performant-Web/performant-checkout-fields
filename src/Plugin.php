@@ -52,6 +52,7 @@ final class Plugin {
 		remove_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 		remove_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
 		remove_action( 'admin_menu', array( Admin\Screen::class, 'add_menu' ) );
+		Classic\Filter::unregister();
 		self::$booted = false;
 	}
 
@@ -62,6 +63,7 @@ final class Plugin {
 	private static function register_components(): void {
 		add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
 		Admin\Screen::register();
+		Classic\Filter::register();
 	}
 
 	/**
