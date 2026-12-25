@@ -43,7 +43,10 @@ $perfcf_locations = array(
 		<div class="notice notice-error inline" data-perfcf-notice><p><?php echo esc_html( $perfcf_error ); ?></p></div>
 	<?php endif; ?>
 
-	<h2 class="nav-tab-wrapper"><span class="nav-tab nav-tab-active"><?php esc_html_e( 'Added fields', 'performant-checkout-fields-for-woocommerce' ); ?></span></h2>
+	<h2 class="nav-tab-wrapper">
+		<a class="nav-tab nav-tab-active" href="<?php echo esc_url( Screen::url( array( 'tab' => 'added' ) ) ); ?>"><?php esc_html_e( 'Added fields', 'performant-checkout-fields-for-woocommerce' ); ?></a>
+		<a class="nav-tab" href="<?php echo esc_url( Screen::url( array( 'tab' => 'core' ) ) ); ?>"><?php esc_html_e( 'Core fields', 'performant-checkout-fields-for-woocommerce' ); ?></a>
+	</h2>
 
 	<?php if ( is_array( $perfcf_form ) ) : ?>
 		<?php
