@@ -8,7 +8,7 @@ const PLUGIN = 'performant-checkout-fields-for-woocommerce/performant-checkout-f
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'admin.php?page=wc-admin → admin.php?page=perfcf', label: 'Checkout fields' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
