@@ -158,7 +158,7 @@ Each has a test in §12.
 | 1 | `Fields\Store` | Reads and writes the field definitions and core-field settings (one option) | WordPress |
 | 2 | `Fields\Definition` | Validates and sanitises one field: key, type, label, location, options, required | 1 |
 | 3 | `Fields\ProtectedFields` | The list of fields that cannot be removed or made optional; filterable only to add | WordPress |
-| 4 | `Classic\Filter` | `woocommerce_checkout_fields`: add, remove, require, relabel, priority | 1, 3 |
+| 4 | `Classic\Filter` | `woocommerce_checkout_fields`: add, remove, require, relabel, priority; `Classic\AddedFields` builds and places the added fields' arguments for it | 1, 3 |
 | 5 | `Classic\Save` | Validates and saves values on `woocommerce_after_checkout_validation` and `woocommerce_checkout_create_order` | 1, 2 |
 | 6 | `Blocks\Register` | Registers added fields with the Additional Checkout Fields API on `woocommerce_init`; sets the three core-field options through filters | 1, 3 |
 | 7 | `Orders\Values` | `perfcf_get_order_values()`: reads values from either system | WooCommerce |
@@ -271,7 +271,7 @@ Edge cases to test: no fields defined; 30 fields; a guest and a logged-in custom
    - Save hook: `woocommerce_store_api_checkout_update_order_from_request` with arguments `( WC_Order $order, WP_REST_Request $request )`, fired in `update_order_from_request()` (`StoreApi/Utilities/CheckoutTrait.php`, line 353; since 7.2.0). Not tested: it needs a Store API request.
    - Select: `options` is required and must be an array of `value` and `label` pairs, or registration is refused. Test: `test_select_without_options_is_refused`. `placeholder` is text and shows as an empty first option. `sanitize_callback` and `validate_callback` must be callable, or registration is refused; the defaults are the type's `sanitize` and `default_validate`. The JSON Schema `validation` rules stay out of scope (§7).
 2. **Express checkout and required added fields.** Whether the Store API refuses an express payment when a required additional field is empty, and what the buttons on the product and cart pages do. The developer finds out with a test express method and writes the answer into F7.
-3. **Classic field priority.** Which priority our `woocommerce_checkout_fields` filter runs at so it comes after other plugins' filters but before WooCommerce's validation; the developer decides and records it.
+3. **Classic field priority.** Settled: priority 1000 on `woocommerce_checkout_fields` (`Classic\Filter::PRIORITY`), so it runs after other plugins' filters at the default 10; WooCommerce validates later, from the filtered array, so validation sees our result. `woocommerce_default_address_fields` and `woocommerce_get_country_locale` use the same priority, so WooCommerce's address script does not undo a change when the shopper picks a country. Test: `ClassicFilterTest::test_the_filter_runs_at_priority_1000`.
 4. **Removable core fields.** v0.1 protects the address fields (F2); whether stores that sell only digital goods need to remove billing address fields is for after v0.1 feedback.
 5. **Order screen on HPOS and legacy storage.** The order edit box must work on both; the developer confirms with the HPOS compatibility test.
 
