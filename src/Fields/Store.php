@@ -121,6 +121,20 @@ final class Store {
 	}
 
 	/**
+	 * The version the stored option was written at, before normalising: null when there is no option, 0 when it
+	 * carries no version.
+	 *
+	 * @return int|null
+	 */
+	public static function stored_version() {
+		$raw = get_option( self::OPTION, null );
+		if ( null === $raw ) {
+			return null;
+		}
+		return is_array( $raw ) && isset( $raw['version'] ) && is_numeric( $raw['version'] ) ? (int) $raw['version'] : 0;
+	}
+
+	/**
 	 * Forgets the request cache (tests, and after the option is changed elsewhere).
 	 *
 	 * @return void

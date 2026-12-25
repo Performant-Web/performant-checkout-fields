@@ -31,10 +31,35 @@ final class Plugin {
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
+		// Without a recent enough WooCommerce our code stays inert and our screen is absent; no notice (SPEC §12, §14).
+		if ( Lifecycle::woocommerce_ready() ) {
+			self::register_components();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfcf_loaded' );
+	}
+
+	/**
+	 * Test seam: lets boot() run again, without the hooks it added.
+	 *
+	 * @internal
+	 * @return void
+	 */
+	public static function reset(): void {
+		remove_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+		remove_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
+		self::$booted = false;
+	}
+
+	/**
+	 * The components that need WooCommerce. Upgrades run in the admin only, so the front end does no upgrade work
+	 * (SPEC §10).
+	 */
+	private static function register_components(): void {
+		add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
 	}
 
 	/**
