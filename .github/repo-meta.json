@@ -1,0 +1,12 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Add, remove, require and reorder checkout fields. Works in the classic checkout and, where WooCommerce allows, the block checkout.",
+	"homepage": "https://performantweb.com/plugins/checkout-fields",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"checkout",
+		"checkout-fields"
+	]
+}

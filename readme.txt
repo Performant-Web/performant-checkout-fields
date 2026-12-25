@@ -1,0 +1,19 @@
+=== Performant Checkout Fields for WooCommerce ===
+Tags: woocommerce, checkout, checkout fields, custom fields, block checkout
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Add, remove, require and reorder checkout fields. Works in the classic checkout and, where WooCommerce allows, the block checkout.
+
+== Description ==
+
+Performant Checkout Fields for WooCommerce is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.
