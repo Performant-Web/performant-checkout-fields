@@ -1,4 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { wpCli } from './utils/debug-log';
 
 // F8's main flow: a guest places a classic-checkout order with "PO number"; the thank-you page shows it and the
@@ -19,6 +20,29 @@ function quote( text: string ): string {
 
 function setOption( name: string, json: string ): void {
 	wpCli( `option update ${ name } ${ quote( json ) } --format=json` );
+}
+
+async function placeOrder( browser: Browser ): Promise< { page: Page; context: BrowserContext } > {
+	const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+	const page = await context.newPage();
+	await page.goto( `/?add-to-cart=${ productId }` );
+	await page.goto( checkoutUrl );
+	await page.evaluate( () => {
+		const jq = ( window as unknown as { jQuery: ( s: string ) => { val: ( v: string ) => { trigger: ( e: string ) => void } } } ).jQuery;
+		jq( '#billing_country' ).val( 'GB' ).trigger( 'change' );
+	} );
+	await page.locator( '#billing_first_name' ).fill( 'Test' );
+	await page.locator( '#billing_last_name' ).fill( 'Shopper' );
+	await page.locator( '#billing_address_1' ).fill( '1 High Street' );
+	await page.locator( '#billing_city' ).fill( 'London' );
+	await page.locator( '#billing_postcode' ).fill( 'SW1A 1AA' );
+	await page.locator( '#billing_phone' ).fill( '07000000000' );
+	await page.locator( '#billing_email' ).fill( 'shopper@example.com' );
+	await page.locator( '#perfcf_po_number' ).fill( 'PO-8841' );
+	await page.locator( '#payment_method_cheque' ).check();
+	await page.locator( '#place_order' ).click();
+
+	return { page, context };
 }
 
 test.describe( 'Order values', () => {
@@ -59,37 +83,33 @@ test.describe( 'Order values', () => {
 		}
 	} );
 
-	test( 'the thank-you page and the order screen show the value', async ( { browser, admin, page: adminPage } ) => {
-		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
-		const page = await context.newPage();
-		await page.goto( `/?add-to-cart=${ productId }` );
-		await page.goto( checkoutUrl );
-		await page.evaluate( () => {
-			const jq = ( window as unknown as { jQuery: ( s: string ) => { val: ( v: string ) => { trigger: ( e: string ) => void } } } ).jQuery;
-			jq( '#billing_country' ).val( 'GB' ).trigger( 'change' );
-		} );
-		await page.locator( '#billing_first_name' ).fill( 'Test' );
-		await page.locator( '#billing_last_name' ).fill( 'Shopper' );
-		await page.locator( '#billing_address_1' ).fill( '1 High Street' );
-		await page.locator( '#billing_city' ).fill( 'London' );
-		await page.locator( '#billing_postcode' ).fill( 'SW1A 1AA' );
-		await page.locator( '#billing_phone' ).fill( '07000000000' );
-		await page.locator( '#billing_email' ).fill( 'shopper@example.com' );
-		await page.locator( '#perfcf_po_number' ).fill( 'PO-8841' );
-		await page.locator( '#payment_method_cheque' ).check();
-		await page.locator( '#place_order' ).click();
-
+	test( 'the thank-you page and the order screen show the value', async ( { browser, page: adminPage } ) => {
+		const { page, context } = await placeOrder( browser );
 		await page.waitForURL( /order-received/ );
 		await expect( page.locator( '.perfcf-order-values' ) ).toContainText( 'PO number: PO-8841' );
 		const orderId = page.url().match( /order-received\/(\d+)/ )?.[ 1 ] ?? new URL( page.url() ).searchParams.get( 'order-received' );
 		await context.close();
 
 		await adminPage.goto( `/wp-admin/admin.php?page=wc-orders&action=edit&id=${ orderId }` );
-		if ( ! ( await adminPage.locator( `#${ 'perfcf_order_values' }` ).count() ) ) {
+		if ( ! ( await adminPage.locator( '#perfcf_order_values' ).count() ) ) {
 			await adminPage.goto( `/wp-admin/post.php?post=${ orderId }&action=edit` );
 		}
 		await expect( adminPage.locator( '#perfcf_order_values' ) ).toContainText( 'Checkout fields' );
 		await expect( adminPage.locator( '#perfcf_order_values' ) ).toContainText( 'PO-8841' );
-		void admin;
+	} );
+
+	test( 'a block theme\'s Order Confirmation page shows the value once', async ( { browser } ) => {
+		const previous = wpCli( 'option get stylesheet' ).trim();
+		wpCli( 'theme activate twentytwentyfive' );
+		try {
+			const { page, context } = await placeOrder( browser );
+			await page.waitForURL( /order-received/ );
+			await expect( page.locator( '.perfcf-order-values' ) ).toHaveCount( 1 );
+			await expect( page.locator( '.perfcf-order-values' ) ).toContainText( 'PO number: PO-8841' );
+			await expect( page.getByText( 'PO-8841' ) ).toHaveCount( 1 );
+			await context.close();
+		} finally {
+			wpCli( `theme activate ${ previous }` );
+		}
 	} );
 } );
