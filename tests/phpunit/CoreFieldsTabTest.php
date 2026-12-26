@@ -112,8 +112,33 @@ class CoreFieldsTabTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'fields added in Address appear at the end', $html );
 	}
 
+	private function field( $key ) {
+		return array(
+			'key'         => $key,
+			'type'        => 'text',
+			'label'       => $key,
+			'location'    => 'order',
+			'required'    => false,
+			'placeholder' => '',
+			'options'     => array(),
+		);
+	}
+
 	public function test_rendering_stays_within_the_query_budget() {
 		global $wpdb;
+		$fields = array();
+		for ( $i = 1; $i <= Store::MAX_FIELDS; $i++ ) {
+			$fields[] = $this->field( 'f' . $i );
+		}
+		Store::save( array( 'fields' => $fields ) );
+		$this->post(
+			array(
+				'company' => array( 'state' => 'hidden' ),
+				'phone'   => array( 'state' => 'required' ),
+			)
+		);
+		Store::flush();
+
 		$before = $wpdb->num_queries;
 		$this->render();
 		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
