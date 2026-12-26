@@ -40,7 +40,8 @@ final class Display {
 	 * @param mixed $subject   The WP_Post or WC_Order being edited.
 	 */
 	public static function add_meta_box( $post_type = '', $subject = null ): void {
-		if ( ! function_exists( 'wc_get_page_screen_id' ) || array() === Values::for_order( self::order_of( $subject ) ) ) {
+		$order = self::order_of( $subject );
+		if ( ! function_exists( 'wc_get_page_screen_id' ) || ( array() === Values::for_order( $order ) && array() === Values::not_collected( $order ) ) ) {
 			return;
 		}
 		add_meta_box(
@@ -54,12 +55,20 @@ final class Display {
 	}
 
 	/**
-	 * The box's content: a definition list, label then value.
+	 * The box's content: a definition list, label then value, then "Not collected" for each required field an
+	 * express payment left out (F7).
 	 *
 	 * @param mixed $subject A WP_Post or a WC_Order.
 	 */
 	public static function render_meta_box( $subject ): void {
-		$values = Values::for_order( self::order_of( $subject ) );
+		$order  = self::order_of( $subject );
+		$values = Values::for_order( $order );
+		foreach ( Values::not_collected( $order ) as $label ) {
+			$values[] = array(
+				'label' => $label,
+				'value' => __( 'Not collected', 'performant-checkout-fields-for-woocommerce' ),
+			);
+		}
 		if ( array() === $values ) {
 			return;
 		}
