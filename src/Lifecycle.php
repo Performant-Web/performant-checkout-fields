@@ -20,6 +20,11 @@ final class Lifecycle {
 	const MIN_WC = '11.2';
 
 	/**
+	 * Orders per uninstall batch (SPEC §10).
+	 */
+	const UNINSTALL_BATCH = 500;
+
+	/**
 	 * Migrations, `version => callable( array $option ): array`. Each brings the raw option up to its version.
 	 * Version 1 is the first shape, so there are none yet.
 	 *
@@ -85,6 +90,88 @@ final class Lifecycle {
 
 		Store::flush();
 		Store::save( $data );
+	}
+
+	/**
+	 * Removes our order meta from every order of the current site, 500 orders at a time (SPEC §14, §10).
+	 * Called by uninstall.php when WooCommerce is loaded; "Keep data" is checked there.
+	 * Goes through the order object, so HPOS with sync on updates both tables.
+	 *
+	 * @return int The number of orders changed.
+	 */
+	public static function delete_order_meta(): int {
+		$changed = 0;
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			return $changed;
+		}
+		do {
+			// Every order we wrote has the labels row, and it goes with the rest, so the next batch starts afresh.
+			$orders = wc_get_orders(
+				array(
+					'limit'        => self::UNINSTALL_BATCH,
+					'orderby'      => 'ID',
+					'order'        => 'ASC',
+					'meta_key'     => '_perfcf_labels', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Uninstall only, batched.
+					'meta_compare' => 'EXISTS',
+					'type'         => 'shop_order',
+				)
+			);
+
+			$in_batch = 0;
+			foreach ( is_array( $orders ) ? $orders : array() as $order ) {
+				if ( is_object( $order ) && self::delete_meta_of( $order ) ) {
+					++$in_batch;
+				}
+			}
+			$changed += $in_batch;
+			// A batch that changed nothing would come back the same: stop rather than loop.
+		} while ( $in_batch > 0 );
+		return $changed;
+	}
+
+	/**
+	 * Deletes our meta from one order and saves it.
+	 *
+	 * Typed `object` because PHPStan here has no WooCommerce stubs; the methods are checked instead.
+	 *
+	 * @param object $order A WC_Order.
+	 * @return bool Whether anything was deleted.
+	 */
+	private static function delete_meta_of( object $order ): bool {
+		if ( ! method_exists( $order, 'get_meta_data' ) || ! method_exists( $order, 'delete_meta_data' ) || ! method_exists( $order, 'save' ) ) {
+			return false;
+		}
+		$keys = array();
+		$rows = $order->get_meta_data();
+		foreach ( is_array( $rows ) ? $rows : array() as $meta ) {
+			$key = is_object( $meta ) && isset( $meta->key ) ? (string) $meta->key : '';
+			if ( self::is_our_meta_key( $key ) ) {
+				$keys[ $key ] = true;
+			}
+		}
+		foreach ( array_keys( $keys ) as $key ) {
+			$order->delete_meta_data( $key );
+		}
+		if ( $keys ) {
+			$order->save();
+		}
+		return (bool) $keys;
+	}
+
+	/**
+	 * Whether an order meta key is ours: `_perfcf_*` (labels, not-collected, classic values) or a block
+	 * checkout value WooCommerce stored for one of our `perfcf/` fields.
+	 *
+	 * @param string $key Meta key.
+	 * @return bool
+	 */
+	public static function is_our_meta_key( string $key ): bool {
+		foreach ( array( '_perfcf_', '_wc_other/perfcf/', '_wc_billing/perfcf/', '_wc_shipping/perfcf/' ) as $prefix ) {
+			if ( 0 === strpos( $key, $prefix ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
