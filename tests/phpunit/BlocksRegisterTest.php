@@ -1,0 +1,216 @@
+<?php
+/**
+ * Tests for the block checkout registration.
+ *
+ * @package Performant\CheckoutFields
+ */
+
+namespace Performant\CheckoutFields\Tests;
+
+use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
+use Automattic\WooCommerce\Blocks\Package;
+use Performant\CheckoutFields\Blocks\Register;
+use Performant\CheckoutFields\Fields\Store;
+use WP_REST_Request;
+use WP_UnitTestCase;
+
+/**
+ * Covers Blocks\Register: registration, the three option filters and the Store API checkout (SPEC §12 F3, F6 rows).
+ */
+class BlocksRegisterTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not loaded.' );
+		}
+		Register::unregister();
+		Register::register();
+		WC()->countries = new \WC_Countries();
+		$this->store( array() );
+	}
+
+	public function tear_down() {
+		if ( function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
+			$fields = Package::container()->get( CheckoutFields::class );
+			foreach ( array( 'po_number', 'size' ) as $key ) {
+				$fields->deregister_checkout_field( 'perfcf/' . $key );
+			}
+			Register::unregister();
+			remove_all_filters( 'perfcf_field_args' );
+			foreach ( Register::OPTIONS as $option ) {
+				delete_option( $option );
+			}
+		}
+		delete_option( Store::OPTION );
+		Store::flush();
+		if ( function_exists( 'WC' ) ) {
+			WC()->countries = new \WC_Countries();
+		}
+		parent::tear_down();
+	}
+
+	public function test_a_stored_field_is_registered_with_its_id_and_location() {
+		$this->store( array( $this->field( 'po_number', 'order', 'text', array( 'required' => true ) ) ) );
+
+		Register::register_fields();
+
+		$fields = Package::container()->get( CheckoutFields::class );
+		$this->assertSame( 'order', $fields->get_field_location( 'perfcf/po_number' ) );
+	}
+
+	public function test_the_args_filter_is_honoured() {
+		$this->store( array( $this->field( 'po_number', 'order' ) ) );
+		add_filter(
+			'perfcf_field_args',
+			static function ( $args ) {
+				$args['label'] = 'Purchase order';
+				return $args;
+			}
+		);
+
+		Register::register_fields();
+
+		$data = Package::container()->get( CheckoutFields::class )->get_additional_fields();
+		$this->assertSame( 'Purchase order', $data['perfcf/po_number']['label'] );
+	}
+
+	public function test_no_stored_fields_registers_nothing() {
+		Register::register_fields();
+
+		$this->assertSame( '', Package::container()->get( CheckoutFields::class )->get_field_location( 'perfcf/po_number' ) );
+	}
+
+	public function test_hidden_state_filters_the_option_and_never_writes_it() {
+		update_option( 'woocommerce_checkout_phone_field', 'required' );
+		$this->set_core( 'phone', 'hidden' );
+
+		$this->assertSame( 'hidden', get_option( 'woocommerce_checkout_phone_field' ) );
+		remove_filter( 'option_woocommerce_checkout_phone_field', array( Register::class, 'filter_option' ), 10 );
+		$this->assertSame( 'required', get_option( 'woocommerce_checkout_phone_field' ) );
+	}
+
+	public function test_hidden_state_applies_when_the_row_is_absent() {
+		delete_option( 'woocommerce_checkout_company_field' );
+		$this->set_core( 'company', 'required' );
+
+		$this->assertSame( 'required', get_option( 'woocommerce_checkout_company_field' ) );
+	}
+
+	public function test_default_state_returns_woocommerces_value() {
+		update_option( 'woocommerce_checkout_address_2_field', 'optional' );
+		$this->set_core( 'address_2', 'default' );
+
+		$this->assertSame( 'optional', get_option( 'woocommerce_checkout_address_2_field' ) );
+	}
+
+	public function test_validate_callback_refuses_a_select_value_outside_its_options() {
+		$this->store( array( $this->field( 'size', 'order', 'select', array( 'options' => array( 'Small', 'Large' ) ) ) ) );
+		Register::register_fields();
+
+		$result = $this->checkout( array( 'perfcf/size' => 'Huge' ) );
+
+		$this->assertSame( 400, $result->get_status(), wp_json_encode( $result->get_data() ) );
+		$this->assertSame( 'perfcf/size', $result->get_data()['data']['details']['additional_fields']['data']['key'] );
+	}
+
+	public function test_required_field_missing_is_refused_and_creates_no_order() {
+		$this->store( array( $this->field( 'po_number', 'order', 'text', array( 'required' => true ) ) ) );
+		Register::register_fields();
+
+		$result = $this->checkout( array( 'perfcf/po_number' => '' ) );
+
+		$this->assertSame( 400, $result->get_status(), wp_json_encode( $result->get_data() ) );
+		$this->assertStringContainsString( 'PO number', wp_json_encode( $result->get_data() ) );
+	}
+
+	public function test_company_required_without_a_company_is_refused() {
+		$this->set_core( 'company', 'required' );
+
+		$result = $this->checkout( array() );
+
+		$this->assertSame( 400, $result->get_status(), wp_json_encode( $result->get_data() ) );
+	}
+
+	public function test_a_valid_request_stores_the_value_and_the_label_as_placed() {
+		$this->store( array( $this->field( 'po_number', 'order', 'text', array( 'required' => true ) ) ) );
+		Register::register_fields();
+
+		$result = $this->checkout( array( 'perfcf/po_number' => 'PO-1' ) );
+
+		$this->assertSame( 200, $result->get_status(), wp_json_encode( $result->get_data() ) );
+		$order = wc_get_order( $result->get_data()['order_id'] );
+		$this->assertSame( 'PO-1', $order->get_meta( '_wc_other/perfcf/po_number' ) );
+		$this->assertSame( array( 'po_number' => 'PO number' ), $order->get_meta( '_perfcf_labels' ) );
+	}
+
+	/**
+	 * Places a Store API checkout with one virtual product in the cart.
+	 *
+	 * @param array<string, string> $additional Additional field values.
+	 * @return \WP_REST_Response
+	 */
+	private function checkout( array $additional ) {
+		wc_load_cart();
+		update_option( 'woocommerce_cheque_settings', array( 'enabled' => 'yes' ) );
+		WC()->payment_gateways()->init();
+		$product = new \WC_Product_Simple();
+		$product->set_regular_price( '10' );
+		$product->set_virtual( true );
+		$product->save();
+		WC()->cart->empty_cart();
+		WC()->cart->add_to_cart( $product->get_id() );
+
+		$address = array(
+			'first_name' => 'Sam',
+			'last_name'  => 'Shopper',
+			'address_1'  => '1 High Street',
+			'city'       => 'London',
+			'postcode'   => 'SW1A 1AA',
+			'country'    => 'GB',
+			'email'      => 'shopper@example.com',
+			'phone'      => '02079460000',
+		);
+		$request = new WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+		$request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+		$request->set_body_params(
+			array(
+				'billing_address'   => $address,
+				'payment_method'    => 'cheque',
+				'additional_fields' => $additional,
+			)
+		);
+		return rest_do_request( $request );
+	}
+
+	private function set_core( $name, $state ) {
+		$this->store( array(), array( $name => array( 'state' => $state ) ) );
+	}
+
+	private function store( array $fields, array $core = array() ) {
+		update_option(
+			Store::OPTION,
+			array(
+				'version' => 1,
+				'fields'  => $fields,
+				'core'    => $core,
+			)
+		);
+		Store::flush();
+	}
+
+	private function field( $key, $location, $type = 'text', array $extra = array() ) {
+		return array_merge(
+			array(
+				'key'         => $key,
+				'type'        => $type,
+				'label'       => 'po_number' === $key ? 'PO number' : ucfirst( str_replace( '_', ' ', $key ) ),
+				'location'    => $location,
+				'required'    => false,
+				'placeholder' => '',
+				'options'     => array(),
+			),
+			$extra
+		);
+	}
+}

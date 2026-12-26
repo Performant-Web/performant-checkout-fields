@@ -36,6 +36,16 @@ final class Store {
 	}
 
 	/**
+	 * Whether the option has been saved. Reads the autoloaded options already in memory, so it never queries:
+	 * front-end code that has nothing to do without settings asks first (SPEC §10).
+	 *
+	 * @return bool
+	 */
+	public static function is_saved() {
+		return array_key_exists( self::OPTION, wp_load_alloptions() );
+	}
+
+	/**
 	 * Added-field definitions, in creation order.
 	 *
 	 * @return array<mixed>
