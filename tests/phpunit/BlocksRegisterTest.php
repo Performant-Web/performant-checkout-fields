@@ -33,7 +33,7 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 	public function tear_down() {
 		if ( function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
 			$fields = Package::container()->get( CheckoutFields::class );
-			foreach ( array( 'po_number', 'size' ) as $key ) {
+			foreach ( array( 'po_number', 'size', 'nick' ) as $key ) {
 				$fields->deregister_checkout_field( 'perfcf/' . $key );
 			}
 			Register::unregister();
@@ -145,12 +145,67 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * SPEC §10: one extra query per added field that has a value, plus one for the labels.
+	 */
+	public function test_a_store_api_order_adds_one_query_per_value_and_one_for_labels() {
+		global $wpdb;
+		$data    = array(
+			'perfcf/po_number' => 'PO-7',
+			'perfcf/size'      => 'Large',
+		);
+		$billing = array( 'perfcf/nick' => 'Sam' );
+		$fields  = array( $this->field( 'po_number', 'order' ), $this->field( 'size', 'contact' ), $this->field( 'nick', 'address' ) );
+		// Legacy storage gives every order made in the same minute the same slug, and WordPress looks once more for
+		// each one already there: keep that growth out of the comparison.
+		add_filter(
+			'pre_wp_unique_post_slug',
+			static function ( $override, $slug ) {
+				return $slug;
+			},
+			10,
+			2
+		);
+		// Warm the caches both runs share: the first orders cost more than the ones after.
+		$this->place_counting( array() );
+		$this->place_counting( array() );
+		$this->place_counting( array() );
+		$without = $this->place_counting( array() );
+
+		$this->store( $fields );
+		Register::register_fields();
+		$this->place_counting( $data, $billing ); // Warm what only fields touch.
+		$with = $this->place_counting( $data, $billing );
+
+		fwrite( STDOUT, sprintf( "\nStore API order with three added fields: %+d queries, %+.1f ms\n", $with[0] - $without[0], ( $with[1] - $without[1] ) * 1000 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		// WooCommerce copies the billing address to shipping on a virtual cart and stores the address value under both
+		// (_wc_billing/ and _wc_shipping/), so it costs two queries: 2 + 1 + 1 values, plus 1 for the labels.
+		$this->assertSame( 4 + 1, $with[0] - $without[0] );
+	}
+
+	/**
+	 * Places a Store API order and measures it.
+	 *
+	 * @param array<string, string> $additional Additional field values.
+	 * @param array<string, string> $billing    Address-location values, sent in the billing address.
+	 * @return array{0: int, 1: float} Queries run and seconds taken.
+	 */
+	private function place_counting( array $additional, array $billing = array() ) {
+		global $wpdb;
+		$before  = $wpdb->num_queries;
+		$started = microtime( true );
+		$result  = $this->checkout( $additional, $billing );
+		$this->assertSame( 200, $result->get_status(), wp_json_encode( $result->get_data() ) );
+		return array( $wpdb->num_queries - $before, microtime( true ) - $started );
+	}
+
+	/**
 	 * Places a Store API checkout with one virtual product in the cart.
 	 *
 	 * @param array<string, string> $additional Additional field values.
+	 * @param array<string, string> $billing    Address-location values, sent in the billing address.
 	 * @return \WP_REST_Response
 	 */
-	private function checkout( array $additional ) {
+	private function checkout( array $additional, array $billing = array() ) {
 		wc_load_cart();
 		update_option( 'woocommerce_cheque_settings', array( 'enabled' => 'yes' ) );
 		WC()->payment_gateways()->init();
@@ -171,6 +226,7 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 			'email'      => 'shopper@example.com',
 			'phone'      => '02079460000',
 		);
+		$address = array_merge( $address, $billing );
 		$request = new WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
 		$request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
 		$request->set_body_params(
