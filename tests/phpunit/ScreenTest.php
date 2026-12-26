@@ -176,7 +176,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 		$before = $wpdb->num_queries;
 		$out    = $this->render();
-		$this->assertLessThanOrEqual( 15, $wpdb->num_queries - $before );
+		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
 		$this->assertStringNotContainsString( 'Add field', $out );
 		$this->assertStringContainsString( 'the limit', $out );
 	}

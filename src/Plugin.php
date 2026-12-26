@@ -33,6 +33,7 @@ final class Plugin {
 
 		// Outside the gate, so it can report a WooCommerce that is too old.
 		Health\SiteHealthTest::register();
+		Health\Diagnostics::register();
 
 		// Without a recent enough WooCommerce our code stays inert and our screen is absent; no notice (SPEC §12, §14).
 		if ( Lifecycle::woocommerce_ready() ) {
@@ -63,6 +64,8 @@ final class Plugin {
 		Orders\Display::unregister();
 		Privacy::unregister();
 		Health\SiteHealthTest::unregister();
+		Health\Diagnostics::unregister();
+		remove_action( 'admin_enqueue_scripts', array( Admin\Screen::class, 'enqueue' ) );
 		self::$booted = false;
 	}
 

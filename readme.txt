@@ -43,6 +43,10 @@ Site Health → Status shows a "Checkout fields" test. It says "Checkout fields 
 
 Each comes with a Learn more link.
 
+= Where do I get help? =
+
+Open WooCommerce → Checkout fields, scroll to Diagnostics, choose "Copy diagnostics" and paste the text into your support request. It lists versions, your field settings and any problems found; it has no field labels, order data or emails, and nothing is sent anywhere. The same facts are in Tools → Site Health → Info under "Performant Checkout Fields".
+
 == For developers ==
 
 `perfcf_get_order_values( $order )` returns the added-field values of an order, from the classic or the block checkout, as a list of `array( 'key' => string, 'label' => string, 'value' => string )`, in the order the fields had when the order was placed. `$order` is a `WC_Order` or an order id; anything else gives an empty array. A checkbox's value is "Yes"; an address field with a shipping value adds a second entry keyed `shipping_<key>`.
@@ -53,6 +57,7 @@ The `perfcf_order_values` filter receives that list and the order (or null) and 
 
 = 0.1.0 =
 * In development.
+* Copy diagnostics: a plain-text block on the plugin's screen and in Site Health → Info, to paste into a support request.
 * Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
 * Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
 * Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded as not collected.
