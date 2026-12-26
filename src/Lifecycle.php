@@ -35,6 +35,15 @@ final class Lifecycle {
 	private static $wc_version = null;
 
 	/**
+	 * The WooCommerce version in use; '' when it is not loaded.
+	 *
+	 * @return string
+	 */
+	public static function wc_version(): string {
+		return self::$wc_version ?? ( defined( 'WC_VERSION' ) ? (string) WC_VERSION : '' );
+	}
+
+	/**
 	 * Whether WooCommerce is loaded and new enough for our components to run.
 	 *
 	 * @param string|null $wc_version WooCommerce version; defaults to the running one. '' means not loaded.
@@ -42,7 +51,7 @@ final class Lifecycle {
 	 */
 	public static function woocommerce_ready( ?string $wc_version = null ): bool {
 		if ( null === $wc_version ) {
-			$wc_version = self::$wc_version ?? ( defined( 'WC_VERSION' ) ? (string) WC_VERSION : '' );
+			$wc_version = self::wc_version();
 		}
 		if ( '' === $wc_version ) {
 			return false;
