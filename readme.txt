@@ -13,11 +13,22 @@ Add, remove, require and reorder checkout fields. Works in the classic checkout 
 
 Performant Checkout Fields for WooCommerce is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= Which fields can I change on the block checkout? =
+
+Company, Address line 2 and Phone can be hidden, required or made optional, using the same setting as the classic checkout. Fields you add can go in Contact, Address or Order information. WooCommerce does not let a plugin reorder or change the other core fields on the block checkout, so the Core fields tab shows them as not changeable there.
+
+= Why can't I remove the country or postcode field? =
+
+WooCommerce, payment gateways and tax calculation need first name, last name, email, country, state, postcode, town / city and address line 1. They are shown locked on the Core fields tab; you can still change their label and placeholder.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
 * Classic checkout: added fields, removed or required core fields and the field order apply to the checkout.
+* Core fields tab: hide, require, relabel core fields; protected fields locked; block checkout limits stated.
 * Uninstall removes the plugin's settings, unless "Keep data" is ticked (each site decides for itself on a network).
 * Adds WooCommerce → Checkout fields, with an "Added fields" tab to add, edit and delete text, select, checkbox and date fields.

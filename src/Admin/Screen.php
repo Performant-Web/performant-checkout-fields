@@ -8,6 +8,7 @@
 namespace Performant\CheckoutFields\Admin;
 
 use Performant\CheckoutFields\Fields\Definition;
+use Performant\CheckoutFields\Fields\ProtectedFields;
 use Performant\CheckoutFields\Fields\Store;
 use WP_Error;
 
@@ -81,8 +82,63 @@ final class Screen {
 			update_option( self::KEEP_DATA, empty( $post['keep_data'] ) ? '0' : '1', false );
 			return array( 'redirect' => self::url( array( 'perfcf_msg' => 'settings' ) ) );
 		}
+		if ( 'core' === $what ) {
+			check_admin_referer( 'perfcf_save_core' );
+			return self::save_core( $post );
+		}
 		check_admin_referer( 'perfcf_save_field' );
 		return self::save( $post );
+	}
+
+	/**
+	 * Store the Core fields tab. A protected field set to hidden or optional is refused and nothing is stored.
+	 *
+	 * @param array<mixed> $post POST data.
+	 * @return array<string, mixed>
+	 */
+	private static function save_core( array $post ): array {
+		$names  = CoreFields::names();
+		$rows   = isset( $post['core'] ) && is_array( $post['core'] ) ? $post['core'] : array();
+		$core   = array();
+		$states = array( 'required', 'optional', 'hidden' );
+		foreach ( $names as $name => $label ) {
+			$row   = isset( $rows[ $name ] ) && is_array( $rows[ $name ] ) ? $rows[ $name ] : array();
+			$state = isset( $row['state'] ) && is_string( $row['state'] ) && in_array( $row['state'], $states, true ) ? $row['state'] : 'default';
+			if ( in_array( $state, array( 'optional', 'hidden' ), true ) && ProtectedFields::is_protected( $name ) ) {
+				return array(
+					'tab'   => 'core',
+					'error' => sprintf(
+						/* translators: %s: field label, such as Country. */
+						__( "%s can't be hidden or made optional: WooCommerce, payment gateways or tax calculation need it.", 'performant-checkout-fields-for-woocommerce' ),
+						$label
+					),
+				);
+			}
+			$entry = array(
+				'state'       => $state,
+				'label'       => CoreFields::text( $row, 'label' ),
+				'placeholder' => CoreFields::text( $row, 'placeholder' ),
+			);
+			if ( 'default' !== $state || '' !== $entry['label'] || '' !== $entry['placeholder'] ) {
+				$core[ $name ] = $entry;
+			}
+		}
+		$data         = Store::get();
+		$data['core'] = $core;
+		if ( ! Store::save( $data ) ) {
+			return array(
+				'tab'   => 'core',
+				'error' => __( 'The core fields could not be saved.', 'performant-checkout-fields-for-woocommerce' ),
+			);
+		}
+		return array(
+			'redirect' => self::url(
+				array(
+					'tab'        => 'core',
+					'perfcf_msg' => 'core',
+				)
+			),
+		);
 	}
 
 	/**
@@ -159,6 +215,18 @@ final class Screen {
 		$message = isset( $_GET['perfcf_msg'] ) && is_string( $_GET['perfcf_msg'] ) ? sanitize_key( wp_unslash( $_GET['perfcf_msg'] ) ) : '';
 		// phpcs:enable
 
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'core' === $tab || 'core' === ( $state['tab'] ?? '' ) ) {
+			$view = array(
+				'error'   => isset( $state['error'] ) && is_string( $state['error'] ) ? $state['error'] : '',
+				'message' => self::message_text( $message ),
+				'core'    => Store::core(),
+				'names'   => CoreFields::names(),
+			);
+			require __DIR__ . '/views/core-fields.php';
+			return;
+		}
+
 		$view = array(
 			'fields'  => Store::fields(),
 			'error'   => isset( $state['error'] ) && is_string( $state['error'] ) ? $state['error'] : '',
@@ -195,6 +263,7 @@ final class Screen {
 		$messages = array(
 			'saved'    => __( 'Field saved.', 'performant-checkout-fields-for-woocommerce' ),
 			'deleted'  => __( 'Field deleted. Orders keep the values already saved.', 'performant-checkout-fields-for-woocommerce' ),
+			'core'     => __( 'Core fields saved.', 'performant-checkout-fields-for-woocommerce' ),
 			'settings' => __( 'Settings saved.', 'performant-checkout-fields-for-woocommerce' ),
 		);
 		return $messages[ $code ] ?? '';
