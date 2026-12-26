@@ -58,6 +58,7 @@ final class Plugin {
 		Blocks\Register::unregister();
 		Express\Guard::unregister();
 		Orders\Display::unregister();
+		Privacy::unregister();
 		self::$booted = false;
 	}
 
@@ -74,6 +75,7 @@ final class Plugin {
 		Blocks\Register::register();
 		Express\Guard::register();
 		Orders\Display::register();
+		Privacy::register();
 	}
 
 	/**

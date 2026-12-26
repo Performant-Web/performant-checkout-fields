@@ -13,6 +13,12 @@ Add, remove, require and reorder checkout fields. Works in the classic checkout 
 
 Performant Checkout Fields for WooCommerce is in development and not yet released.
 
+= Privacy =
+
+The fields you add can ask shoppers for personal data, such as a tax ID or a birth date; you decide which fields to ask for. The answers are stored with each order, as order data on your own site, and kept as long as the order is kept. The plugin sends nothing anywhere: no field values, no telemetry.
+
+The answers are included in WordPress's personal data export (Tools → Export Personal Data) and removed by its personal data erasure (Tools → Erase Personal Data), for the orders placed with that email address or by the user with that email. Erasure removes only the answers; the rest of the order, and the field labels you wrote, stay. The plugin adds suggested text for your privacy policy under Settings → Privacy.
+
 == Frequently Asked Questions ==
 
 = Which fields can I change on the block checkout? =
@@ -37,6 +43,7 @@ The `perfcf_order_values` filter receives that list and the order (or null) and 
 
 = 0.1.0 =
 * In development.
+* Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
 * Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
 * Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded as not collected.
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
