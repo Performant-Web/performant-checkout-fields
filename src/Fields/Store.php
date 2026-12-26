@@ -137,6 +137,11 @@ final class Store {
 	 * @return int|null
 	 */
 	public static function stored_version() {
+		// Never saved: answer from the autoloaded options in memory, as get_option() would query for a missing one
+		// on every admin request (SPEC §10).
+		if ( ! self::is_saved() ) {
+			return null;
+		}
 		$raw = get_option( self::OPTION, null );
 		if ( null === $raw ) {
 			return null;

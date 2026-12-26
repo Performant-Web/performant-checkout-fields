@@ -79,6 +79,16 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $ran );
 	}
 
+	public function test_maybe_upgrade_without_the_option_adds_no_query() {
+		global $wpdb;
+		// As on an admin page load: the autoloaded options are in memory, the "not found" memo is not.
+		wp_cache_delete( 'notoptions', 'options' );
+		wp_load_alloptions();
+		$before = $wpdb->num_queries;
+		Lifecycle::maybe_upgrade();
+		$this->assertSame( $before, $wpdb->num_queries, 'an admin page does no query for an option that was never saved (SPEC §10)' );
+	}
+
 	public function test_maybe_upgrade_runs_each_migration_once() {
 		update_option( Store::OPTION, array( 'version' => 0 ), true );
 		$ran = 0;
