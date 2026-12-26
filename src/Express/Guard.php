@@ -12,7 +12,7 @@ use Performant\CheckoutFields\Fields\Store;
 use WP_Error;
 
 /**
- * `Express\Guard` (SPEC §9 component 11, F7). An express button (Apple Pay, Google Pay, PayPal) takes the order
+ * `Express\Guard` (SPEC §9 component 12, F7). An express button (Apple Pay, Google Pay, PayPal) takes the order
  * without showing our fields. The owner is told on our screen; on the classic checkout, where our required flag is
  * what refuses the order, an express payment goes through and the missing fields are recorded as not collected
  * (§6 item 5: never a failed payment we caused). On the block checkout WooCommerce refuses it; nothing changes there.

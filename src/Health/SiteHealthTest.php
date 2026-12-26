@@ -14,7 +14,7 @@ use Performant\CheckoutFields\Fields\Store;
 use Performant\CheckoutFields\Lifecycle;
 
 /**
- * Reports what stops our fields working, with cause, fix and a Learn more link (SPEC §9 component 13, F10, §11).
+ * Reports what stops our fields working, with cause, fix and a Learn more link (SPEC §9 component 14, F10, §11).
  * Runs only when Site Health asks for it; nothing runs on page loads (SPEC §10).
  */
 final class SiteHealthTest {

@@ -214,6 +214,45 @@ class ClassicFilterTest extends WP_UnitTestCase {
 		$this->assertFalse( $locale['XX']['address_2']['required'] );
 	}
 
+	/**
+	 * Our tab's state wins over WooCommerce's own option, on load and in the address script data.
+	 *
+	 * @dataProvider optional_and_required_names
+	 *
+	 * @param string $name  Core field name.
+	 * @param string $state Stored state.
+	 * @param bool   $want  Expected `required`.
+	 */
+	public function test_core_state_wins_over_the_woocommerce_default( $name, $state, $want ) {
+		$this->store( array( 'core' => array( $name => $this->core( $state ) ) ) );
+		$this->forget_wc_caches();
+
+		$billing = $this->fields()['billing'][ 'billing_' . $name ];
+		$this->assertSame( $want, $billing['required'] );
+
+		if ( 'phone' === $name ) {
+			return;
+		}
+		$defaults = WC()->countries->get_default_address_fields();
+		$locale   = apply_filters( 'woocommerce_get_country_locale', array( 'XX' => array( $name => array( 'required' => ! $want ) ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook, under test.
+		$this->assertSame( $want, $defaults[ $name ]['required'] );
+		$this->assertSame( $want, $locale['XX'][ $name ]['required'] );
+	}
+
+	/**
+	 * Cases for the test above.
+	 *
+	 * @return array<string, array{string, string, bool}>
+	 */
+	public static function optional_and_required_names() {
+		$cases = array();
+		foreach ( array( 'phone', 'company', 'address_2' ) as $name ) {
+			$cases[ $name . ' required' ] = array( $name, 'required', true );
+			$cases[ $name . ' optional' ] = array( $name, 'optional', false );
+		}
+		return $cases;
+	}
+
 	public function test_reading_the_fields_adds_no_queries() {
 		global $wpdb;
 		$this->store(

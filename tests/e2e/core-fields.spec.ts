@@ -23,6 +23,13 @@ test( 'hide company and require phone on the classic checkout', async ( { page, 
 	await page.goto( ( checkout as { link: string } ).link );
 	await expect( page.locator( '#billing_phone' ) ).toBeVisible();
 	await expect( page.locator( '#billing_company' ) ).toHaveCount( 0 );
+	// The label agrees with the error below (issue #27): no "(optional)", on load and after a country change.
+	const phoneLabel = page.locator( '#billing_phone_field label' );
+	await expect( phoneLabel ).not.toContainText( 'optional' );
+	await page.locator( '#billing_country' ).selectOption( 'DE' );
+	await expect( page.locator( 'form.checkout.processing' ) ).toHaveCount( 0 );
+	await expect( phoneLabel ).not.toContainText( 'optional' );
+	await expect( page.locator( '#billing_phone_field' ) ).toHaveClass( /validate-required/ );
 	await page.locator( '#billing_phone' ).fill( '' );
 	await page.locator( '#place_order' ).click();
 	await expect( page.getByRole( 'alert' ) ).toContainText( 'Billing Phone is a required field.' );
