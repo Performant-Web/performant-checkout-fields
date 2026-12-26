@@ -193,6 +193,16 @@ class ClassicSaveTest extends WP_UnitTestCase {
 		);
 		$this->place( $data ); // Warm the caches both runs share.
 
+		// Legacy storage gives every order made in the same minute the same slug, and WordPress looks once more for
+		// each one already there: keep that growth out of the comparison.
+		add_filter(
+			'pre_wp_unique_post_slug',
+			static function ( $override, $slug ) {
+				return $slug;
+			},
+			10,
+			2
+		);
 		$this->store( array() );
 		$before  = $wpdb->num_queries;
 		$started = microtime( true );
