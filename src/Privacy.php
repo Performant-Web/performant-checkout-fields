@@ -13,7 +13,7 @@ use Performant\CheckoutFields\Fields\Store;
 use Performant\CheckoutFields\Orders\Values;
 
 /**
- * `Privacy` (SPEC §9 component 12, F9, §13). Works on the orders of the requested email: billing email or the
+ * `Privacy` (SPEC §9 component 13, F9, §13). Works on the orders of the requested email: billing email or the
  * user with that email, as WooCommerce's own exporter finds them. Keeps `_perfcf_labels`: labels are the
  * owner's text, not the customer's.
  */

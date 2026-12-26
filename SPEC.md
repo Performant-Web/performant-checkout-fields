@@ -165,11 +165,12 @@ Each has a test in §12.
 | 8 | `Orders\Display` | The order screen box, emails, thank-you and My Account | 7 |
 | 9 | `Admin\Screen` | The one screen: field list, add and edit form, core tab; assets only here | 1, 2 |
 | 10 | `Admin\Sorter` | Drag and drop reorder (classic tab) | 9 |
-| 11 | `Express\Guard` | Detects an express method with a required added field; the screen warning and the F7 behaviour | 1 |
-| 12 | `Privacy` | Exporter and eraser | 7 |
-| 13 | `Health` | Site Health test and Copy diagnostics block | 1 |
-| 14 | `Api` | `perfcf_get_order_values()`, the filters below | 7 |
-| 15 | `Lifecycle` | Requirement check, HPOS and block checkout declarations, activation, upgrade, uninstall | WordPress |
+| 11 | `Admin\CoreFields` | The Core fields tab's list of changeable core fields, their names and the block checkout limits | 9 |
+| 12 | `Express\Guard` | Detects an express method with a required added field; the screen warning and the F7 behaviour | 1 |
+| 13 | `Privacy` | Exporter and eraser | 7 |
+| 14 | `Health` | Site Health test and Copy diagnostics block | 1 |
+| 15 | `Api` | `perfcf_get_order_values()`, the filters below | 7 |
+| 16 | `Lifecycle` | Requirement check, HPOS and block checkout declarations, activation, upgrade, uninstall | WordPress |
 
 **Data:**
 
@@ -200,7 +201,7 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | `src/Blocks/Register` | F1, F3, F6 | guest, customer |
 | `src/Orders/Values`, `src/Api` | F6, F8 | shop_manager, developer |
 | `src/Orders/Display` | F8 | shop_manager, customer |
-| `src/Admin/Screen`, `src/Admin/Sorter` | F1, F2, F3, F4 | administrator, shop_manager |
+| `src/Admin/Screen`, `src/Admin/Sorter`, `src/Admin/CoreFields` | F1, F2, F3, F4 | administrator, shop_manager |
 | `src/Express/Guard` | F7 | guest, administrator |
 | `src/Privacy` | F9 | administrator |
 | `src/Health` | F10 | administrator |
