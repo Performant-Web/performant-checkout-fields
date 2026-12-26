@@ -55,6 +55,7 @@ final class Plugin {
 		remove_action( 'admin_enqueue_scripts', array( Admin\Sorter::class, 'enqueue' ) );
 		Classic\Filter::unregister();
 		Classic\Save::unregister();
+		Blocks\Register::unregister();
 		self::$booted = false;
 	}
 
@@ -68,6 +69,7 @@ final class Plugin {
 		Admin\Sorter::register();
 		Classic\Filter::register();
 		Classic\Save::register();
+		Blocks\Register::register();
 	}
 
 	/**
