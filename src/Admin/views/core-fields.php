@@ -89,4 +89,33 @@ $perfcf_states = array(
 		<p class="description"><?php esc_html_e( 'On the block checkout, fields added in Address appear at the end of the address forms, fields in Contact after the email, and the order of fields inside one place follows the order they were added. Move the Order information block with the block editor.', 'performant-checkout-fields-for-woocommerce' ); ?></p>
 		<p class="submit"><button type="submit" class="button button-primary"><?php esc_html_e( 'Save core fields', 'performant-checkout-fields-for-woocommerce' ); ?></button></p>
 	</form>
+
+	<h2><?php esc_html_e( 'Order on the classic checkout', 'performant-checkout-fields-for-woocommerce' ); ?></h2>
+	<noscript><p class="description"><?php esc_html_e( 'Reordering needs JavaScript.', 'performant-checkout-fields-for-woocommerce' ); ?></p></noscript>
+	<form method="post" class="perfcf-sort-form hide-if-no-js" action="<?php echo esc_url( Screen::url( array( 'tab' => 'core' ) ) ); ?>">
+		<?php wp_nonce_field( 'perfcf_save_order' ); ?>
+		<input type="hidden" name="perfcf_action" value="order">
+		<?php
+		$perfcf_headings = array(
+			'billing'  => __( 'Billing', 'performant-checkout-fields-for-woocommerce' ),
+			'shipping' => __( 'Shipping', 'performant-checkout-fields-for-woocommerce' ),
+			'order'    => __( 'Order notes', 'performant-checkout-fields-for-woocommerce' ),
+		);
+		foreach ( $perfcf_headings as $perfcf_section => $perfcf_heading ) :
+			?>
+			<h3><?php echo esc_html( $perfcf_heading ); ?></h3>
+			<ul class="perfcf-sort-list" data-perfcf-section="<?php echo esc_attr( $perfcf_section ); ?>">
+			<?php foreach ( $view['lists'][ $perfcf_section ] as $perfcf_key => $perfcf_label ) : ?>
+				<li data-perfcf-key="<?php echo esc_attr( $perfcf_key ); ?>">
+					<input type="hidden" name="order[<?php echo esc_attr( $perfcf_section ); ?>][]" value="<?php echo esc_attr( $perfcf_key ); ?>">
+					<span class="perfcf-handle dashicons dashicons-menu" aria-hidden="true"></span>
+					<span class="perfcf-label"><?php echo esc_html( $perfcf_label ); ?></span>
+					<button type="button" class="button-link perfcf-move" data-dir="up"><?php esc_html_e( 'Move up', 'performant-checkout-fields-for-woocommerce' ); ?></button>
+					<button type="button" class="button-link perfcf-move" data-dir="down"><?php esc_html_e( 'Move down', 'performant-checkout-fields-for-woocommerce' ); ?></button>
+				</li>
+			<?php endforeach; ?>
+			</ul>
+		<?php endforeach; ?>
+		<p class="submit"><button type="submit" class="button button-primary"><?php esc_html_e( 'Save order', 'performant-checkout-fields-for-woocommerce' ); ?></button></p>
+	</form>
 </div>
