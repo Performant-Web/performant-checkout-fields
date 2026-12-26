@@ -225,11 +225,15 @@ class ClassicFilterTest extends WP_UnitTestCase {
 	 */
 	public function test_core_state_wins_over_the_woocommerce_default( $name, $state, $want ) {
 		$this->store( array( 'core' => array( $name => $this->core( $state ) ) ) );
+		// WooCommerce's own setting says the opposite of our tab; ours must win.
+		update_option( 'woocommerce_checkout_' . $name . '_field', $want ? 'optional' : 'required' );
 		$this->forget_wc_caches();
 
 		$billing = $this->fields()['billing'][ 'billing_' . $name ];
 		$this->assertSame( $want, $billing['required'] );
+		$this->assertSame( $want, WC()->countries->get_address_fields( 'US', 'billing_' )[ 'billing_' . $name ]['required'] );
 
+		// WooCommerce has no phone entry in the country locale or the default address fields.
 		if ( 'phone' === $name ) {
 			return;
 		}

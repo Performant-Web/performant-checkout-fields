@@ -1,8 +1,21 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Page } from '@playwright/test';
+import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { OUR_SCREEN } from './utils/main-flow';
+import { wpCli } from './utils/debug-log';
 
 // The Core fields tab's main flow (SPEC §9, F2): hide Company, require Phone, see both on the classic checkout.
 test( 'hide company and require phone on the classic checkout', async ( { page, requestUtils } ) => {
+	// WooCommerce's own phone setting says optional; our tab says required, and ours must win.
+	const wcPhone = wpCli( 'option get woocommerce_checkout_phone_field' ).trim();
+	wpCli( 'option update woocommerce_checkout_phone_field optional' );
+	try {
+		await hideCompanyAndRequirePhone( page, requestUtils );
+	} finally {
+		wpCli( wcPhone ? `option update woocommerce_checkout_phone_field ${ wcPhone }` : 'option delete woocommerce_checkout_phone_field' );
+	}
+} );
+
+async function hideCompanyAndRequirePhone( page: Page, requestUtils: RequestUtils ) {
 	await page.goto( `${ OUR_SCREEN }&tab=core` );
 	await page.locator( '[data-perfcf-core="company"] select' ).selectOption( 'hidden' );
 	await page.locator( '[data-perfcf-core="phone"] select' ).selectOption( 'required' );
@@ -40,4 +53,4 @@ test( 'hide company and require phone on the classic checkout', async ( { page, 
 	await page.locator( '[data-perfcf-core="phone"] select' ).selectOption( 'default' );
 	await page.getByRole( 'button', { name: 'Save core fields' } ).click();
 	await expect( page.locator( '[data-perfcf-notice]' ) ).toContainText( 'Core fields saved.' );
-} );
+}
