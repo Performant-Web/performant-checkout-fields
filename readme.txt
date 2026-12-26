@@ -57,6 +57,7 @@ The `perfcf_order_values` filter receives that list and the order (or null) and 
 
 = 0.1.0 =
 * In development.
+* Uninstall also removes the plugin's order meta (field values, labels, not-collected notes) from every order, 500 orders at a time, unless "Keep data" is ticked. WooCommerce must be active at uninstall for this; otherwise the order meta stays.
 * Copy diagnostics: a plain-text block on the plugin's screen and in Site Health → Info, to paste into a support request.
 * Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
 * Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
