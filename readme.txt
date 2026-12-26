@@ -37,6 +37,7 @@ The `perfcf_order_values` filter receives that list and the order (or null) and 
 
 = 0.1.0 =
 * In development.
+* Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
 * Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded as not collected.
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
 * Classic checkout: added fields, removed or required core fields and the field order apply to the checkout.
