@@ -27,6 +27,12 @@ WooCommerce, payment gateways and tax calculation need first name, last name, em
 
 Express buttons take the payment without showing the checkout form, so the fields you added are never asked for. When a field you added is required and an express payment method is active, the Added fields tab says: "Express payment buttons (Apple Pay, Google Pay, PayPal) don't show added fields. Required fields: <labels>. On the classic checkout those orders are placed with the fields empty and marked "Not collected"; on the block checkout WooCommerce refuses the payment, and the shopper has to use the checkout form." Optional fields change nothing for express buttons.
 
+== For developers ==
+
+`perfcf_get_order_values( $order )` returns the added-field values of an order, from the classic or the block checkout, as a list of `array( 'key' => string, 'label' => string, 'value' => string )`, in the order the fields had when the order was placed. `$order` is a `WC_Order` or an order id; anything else gives an empty array. A checkbox's value is "Yes"; an address field with a shipping value adds a second entry keyed `shipping_<key>`.
+
+The `perfcf_order_values` filter receives that list and the order (or null) and may add, change or remove entries. A result that is not an array is replaced by an empty array.
+
 == Changelog ==
 
 = 0.1.0 =
