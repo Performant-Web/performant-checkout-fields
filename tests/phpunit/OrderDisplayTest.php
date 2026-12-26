@@ -91,6 +91,24 @@ class OrderDisplayTest extends WP_UnitTestCase {
 		$this->assertEmpty( $GLOBALS['wp_meta_boxes'] ?? array() );
 	}
 
+	public function test_box_shows_not_collected_for_a_field_an_express_order_left_out() {
+		$order = new WC_Order();
+		$order->update_meta_data( '_perfcf_labels', array( 'po_number' => 'PO number' ) );
+		$order->update_meta_data( '_perfcf_not_collected', array( 'po_number' ) );
+		$order->save();
+		$order = wc_get_order( $order->get_id() );
+
+		$GLOBALS['wp_meta_boxes'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride -- test reset.
+		Display::add_meta_box( '', $order );
+		ob_start();
+		Display::render_meta_box( $order );
+		$html = ob_get_clean();
+
+		$this->assertSame( 'Checkout fields', $GLOBALS['wp_meta_boxes'][ wc_get_page_screen_id( 'shop-order' ) ]['side']['default'][ Display::BOX_ID ]['title'] );
+		$this->assertStringContainsString( '<dt><strong>PO number</strong></dt><dd>Not collected</dd>', $html );
+		$this->assertSame( array(), perfcf_get_order_values( $order ), 'The public values list holds only values the shopper gave.' );
+	}
+
 	private function order( $label, $value ) {
 		$order = new WC_Order();
 		$order->update_meta_data( '_perfcf_po_number', $value );

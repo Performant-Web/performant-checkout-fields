@@ -8,6 +8,7 @@
 namespace Performant\CheckoutFields\Orders;
 
 use Performant\CheckoutFields\Classic\Save;
+use Performant\CheckoutFields\Express\Guard;
 use Performant\CheckoutFields\Fields\Store;
 
 /**
@@ -47,6 +48,28 @@ final class Values {
 			}
 		}
 		return $values;
+	}
+
+	/**
+	 * Labels, by key, of the required fields an express payment left out (`Express\Guard`, F7). Kept apart from
+	 * for_order(), so the public values list holds only what the shopper gave.
+	 *
+	 * @param mixed $order A WC_Order, a refund, an order id, or anything else.
+	 * @return array<string, string>
+	 */
+	public static function not_collected( $order ): array {
+		$order = self::resolve( $order );
+		$keys  = null === $order ? null : self::meta( $order, Guard::NOT_COLLECTED );
+		if ( null === $order || ! is_array( $keys ) ) {
+			return array();
+		}
+		$labels = self::meta( $order, Save::LABELS_META );
+		$labels = is_array( $labels ) ? $labels : array();
+		$found  = array();
+		foreach ( array_filter( $keys, 'is_string' ) as $key ) {
+			$found[ $key ] = isset( $labels[ $key ] ) && is_string( $labels[ $key ] ) && '' !== $labels[ $key ] ? $labels[ $key ] : self::current_label( $key );
+		}
+		return $found;
 	}
 
 	/**
