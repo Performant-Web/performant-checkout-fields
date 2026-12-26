@@ -24,6 +24,20 @@ final class Screen {
 	const KEEP_DATA  = 'perfcf_keep_data';
 
 	/**
+	 * The page's hook suffix, set when the menu is added.
+	 *
+	 * @var string
+	 */
+	private static $hook = '';
+
+	/**
+	 * The page's hook suffix; empty before the menu is added.
+	 */
+	public static function hook(): string {
+		return self::$hook;
+	}
+
+	/**
 	 * Hook the menu.
 	 */
 	public static function register(): void {
@@ -43,6 +57,7 @@ final class Screen {
 			array( self::class, 'render' )
 		);
 		if ( $hook ) {
+			self::$hook = $hook;
 			add_action( 'load-' . $hook, array( self::class, 'handle_request' ) );
 		}
 	}
@@ -81,6 +96,9 @@ final class Screen {
 			check_admin_referer( 'perfcf_save_settings' );
 			update_option( self::KEEP_DATA, empty( $post['keep_data'] ) ? '0' : '1', false );
 			return array( 'redirect' => self::url( array( 'perfcf_msg' => 'settings' ) ) );
+		}
+		if ( 'order' === $what ) {
+			return Sorter::save( $post );
 		}
 		if ( 'core' === $what ) {
 			check_admin_referer( 'perfcf_save_core' );
@@ -222,6 +240,7 @@ final class Screen {
 				'message' => self::message_text( $message ),
 				'core'    => Store::core(),
 				'names'   => CoreFields::names(),
+				'lists'   => Sorter::lists(),
 			);
 			require __DIR__ . '/views/core-fields.php';
 			return;
@@ -263,6 +282,7 @@ final class Screen {
 		$messages = array(
 			'saved'    => __( 'Field saved.', 'performant-checkout-fields-for-woocommerce' ),
 			'deleted'  => __( 'Field deleted. Orders keep the values already saved.', 'performant-checkout-fields-for-woocommerce' ),
+			'order'    => __( 'Order saved.', 'performant-checkout-fields-for-woocommerce' ),
 			'core'     => __( 'Core fields saved.', 'performant-checkout-fields-for-woocommerce' ),
 			'settings' => __( 'Settings saved.', 'performant-checkout-fields-for-woocommerce' ),
 		);
