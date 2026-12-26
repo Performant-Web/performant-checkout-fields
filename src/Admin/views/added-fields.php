@@ -8,6 +8,7 @@
  */
 
 use Performant\CheckoutFields\Admin\Screen;
+use Performant\CheckoutFields\Express\Guard;
 use Performant\CheckoutFields\Fields\Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -20,6 +21,7 @@ $perfcf_error     = $view['error'];
 $perfcf_message   = $view['message'];
 $perfcf_keep      = $view['keep'];
 $perfcf_form      = $view['form'];
+$perfcf_express   = Guard::warning();
 $perfcf_types     = array(
 	'text'     => __( 'Text', 'performant-checkout-fields-for-woocommerce' ),
 	'select'   => __( 'Select', 'performant-checkout-fields-for-woocommerce' ),
@@ -41,6 +43,10 @@ $perfcf_locations = array(
 	<?php endif; ?>
 	<?php if ( '' !== $perfcf_error ) : ?>
 		<div class="notice notice-error inline" data-perfcf-notice><p><?php echo esc_html( $perfcf_error ); ?></p></div>
+	<?php endif; ?>
+
+	<?php if ( '' !== $perfcf_express ) : ?>
+		<div class="notice notice-warning inline" data-perfcf-express-warning><p><?php echo esc_html( $perfcf_express ); ?></p></div>
 	<?php endif; ?>
 
 	<h2 class="nav-tab-wrapper">

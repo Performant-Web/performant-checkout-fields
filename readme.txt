@@ -23,10 +23,15 @@ Company, Address line 2 and Phone can be hidden, required or made optional, usin
 
 WooCommerce, payment gateways and tax calculation need first name, last name, email, country, state, postcode, town / city and address line 1. They are shown locked on the Core fields tab; you can still change their label and placeholder.
 
+= What happens to required fields with Apple Pay, Google Pay or PayPal express buttons? =
+
+Express buttons take the payment without showing the checkout form, so the fields you added are never asked for. When a field you added is required and an express payment method is active, the Added fields tab says: "Express payment buttons (Apple Pay, Google Pay, PayPal) don't show added fields. Required fields: <labels>. On the classic checkout those orders are placed with the fields empty and marked "Not collected"; on the block checkout WooCommerce refuses the payment, and the shopper has to use the checkout form." Optional fields change nothing for express buttons.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded as not collected.
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
 * Classic checkout: added fields, removed or required core fields and the field order apply to the checkout.
 * Core fields tab: hide, require, relabel core fields; protected fields locked; block checkout limits stated.
