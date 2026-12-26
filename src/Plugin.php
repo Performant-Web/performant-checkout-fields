@@ -56,6 +56,7 @@ final class Plugin {
 		Classic\Filter::unregister();
 		Classic\Save::unregister();
 		Blocks\Register::unregister();
+		Express\Guard::unregister();
 		self::$booted = false;
 	}
 
@@ -70,6 +71,7 @@ final class Plugin {
 		Classic\Filter::register();
 		Classic\Save::register();
 		Blocks\Register::register();
+		Express\Guard::register();
 	}
 
 	/**
