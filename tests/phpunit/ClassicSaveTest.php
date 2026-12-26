@@ -19,19 +19,11 @@ use WP_UnitTestCase;
  */
 class ClassicSaveTest extends WP_UnitTestCase {
 
-	/**
-	 * The HPOS setting before the test.
-	 *
-	 * @var mixed
-	 */
-	private $hpos;
-
 	public function set_up() {
 		parent::set_up();
 		if ( ! function_exists( 'WC' ) ) {
 			$this->markTestSkipped( 'WooCommerce is not loaded.' );
 		}
-		$this->hpos = get_option( CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION );
 		wc_load_cart();
 		$this->store( array() );
 	}
@@ -39,7 +31,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	public function tear_down() {
 		$_POST = array();
 		if ( function_exists( 'WC' ) ) {
-			update_option( CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION, $this->hpos );
+			remove_all_filters( 'pre_option_' . CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION );
 			$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
 			$property->setAccessible( true );
 			$property->setValue( WC()->checkout(), null );
@@ -67,7 +59,13 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An invalid value adds WooCommerce's or our error, naming the field.
+	 *
 	 * @dataProvider invalid_values
+	 *
+	 * @param array  $field    The stored field.
+	 * @param mixed  $posted   The posted value.
+	 * @param string $expected The message.
 	 */
 	public function test_invalid_value_adds_an_error_naming_the_field( array $field, $posted, $expected ) {
 		$this->store( array( $field ) );
@@ -152,7 +150,12 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Values read back the same with HPOS and with legacy storage (SPEC §15 item 5).
+	 *
 	 * @dataProvider storages
+	 *
+	 * @param bool   $hpos       Whether HPOS is on.
+	 * @param string $data_store The order data store expected.
 	 */
 	public function test_values_read_back_with_either_order_storage( $hpos, $data_store ) {
 		$this->use_hpos( $hpos );
@@ -176,6 +179,8 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	 * SPEC §10: one extra query per added field that has a value, plus one for the labels.
 	 *
 	 * @dataProvider storages
+	 *
+	 * @param bool $hpos Whether HPOS is on.
 	 */
 	public function test_order_with_three_added_fields_adds_one_query_per_value_and_one_for_labels( $hpos ) {
 		global $wpdb;
@@ -232,15 +237,26 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	private function place( array $data ) {
 		$order = new WC_Order();
 		$order->set_billing_email( 'shopper@example.com' );
-		do_action( 'woocommerce_checkout_create_order', $order, $data );
+		do_action( 'woocommerce_checkout_create_order', $order, $data ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
 		$order->save();
 		return wc_get_order( $order->get_id() );
 	}
 
+	/**
+	 * Switches the order storage for this test. Read through a filter: WooCommerce refuses to change the stored
+	 * setting while the two order tables are out of sync, as the test's own orders leave them.
+	 *
+	 * @param bool $on Whether HPOS is on.
+	 */
 	private function use_hpos( $on ) {
 		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
-		update_option( DataSynchronizer::ORDERS_DATA_SYNC_ENABLED_OPTION, 'no' );
-		update_option( CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION, $on ? 'yes' : 'no' );
+		$value = $on ? 'yes' : 'no';
+		add_filter(
+			'pre_option_' . CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION,
+			static function () use ( $value ) {
+				return $value;
+			}
+		);
 	}
 
 	private function store( array $fields ) {

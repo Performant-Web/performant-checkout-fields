@@ -9,7 +9,6 @@ namespace Performant\CheckoutFields\Classic;
 
 use Performant\CheckoutFields\Fields\Definition;
 use Performant\CheckoutFields\Fields\Store;
-use WC_Order;
 use WP_Error;
 
 /**
@@ -65,7 +64,8 @@ final class Save {
 	 * @param mixed $data  The posted checkout data.
 	 */
 	public static function save( $order, $data ): void {
-		if ( ! $order instanceof WC_Order || ! is_array( $data ) ) {
+		// WooCommerce passes a WC_Order; checked by its method, as PHPStan here has no WooCommerce stubs.
+		if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) || ! is_array( $data ) ) {
 			return;
 		}
 		$labels = array();
@@ -97,7 +97,7 @@ final class Save {
 			if ( ! in_array( $field['location'], Definition::LOCATIONS, true ) ) {
 				continue;
 			}
-			$items[] = array(
+			$items[]  = array(
 				'name'  => 'perfcf_' . $field['key'],
 				'field' => $field,
 			);
