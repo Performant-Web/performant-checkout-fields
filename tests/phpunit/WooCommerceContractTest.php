@@ -116,6 +116,30 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Fact 3, second half: an address field is listed for the address location and stores a value under both billing and shipping.
+	 */
+	public function test_an_address_field_is_in_both_address_forms(): void {
+		$id = 'perfcf-test/both-forms';
+		$this->register(
+			array(
+				'id'       => $id,
+				'label'    => 'Both',
+				'location' => 'address',
+			)
+		);
+		$storage = Package::container()->get( CheckoutFields::class );
+		$this->assertArrayHasKey( $id, $storage->get_fields_for_location( 'address' ) );
+
+		$order = wc_create_order();
+		$storage->persist_field_for_order( $id, 'billing-value', $order, 'billing', false );
+		$storage->persist_field_for_order( $id, 'shipping-value', $order, 'shipping', false );
+		$order->save();
+
+		$this->assertSame( 'billing-value', $order->get_meta( "_wc_billing/{$id}", true ) );
+		$this->assertSame( 'shipping-value', $order->get_meta( "_wc_shipping/{$id}", true ) );
+	}
+
+	/**
 	 * Fact 4: within one location, fields are listed in registration order.
 	 */
 	public function test_fields_in_one_location_follow_registration_order(): void {
