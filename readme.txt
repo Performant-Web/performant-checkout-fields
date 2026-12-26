@@ -30,5 +30,6 @@ WooCommerce, payment gateways and tax calculation need first name, last name, em
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
 * Classic checkout: added fields, removed or required core fields and the field order apply to the checkout.
 * Core fields tab: hide, require, relabel core fields; protected fields locked; block checkout limits stated.
+* Classic checkout: added fields' values are checked on the server and saved on the order, with their labels as placed.
 * Uninstall removes the plugin's settings, unless "Keep data" is ticked (each site decides for itself on a network).
 * Adds WooCommerce → Checkout fields, with an "Added fields" tab to add, edit and delete text, select, checkbox and date fields.

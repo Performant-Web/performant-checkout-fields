@@ -53,6 +53,7 @@ final class Plugin {
 		remove_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
 		remove_action( 'admin_menu', array( Admin\Screen::class, 'add_menu' ) );
 		Classic\Filter::unregister();
+		Classic\Save::unregister();
 		self::$booted = false;
 	}
 
@@ -64,6 +65,7 @@ final class Plugin {
 		add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
 		Admin\Screen::register();
 		Classic\Filter::register();
+		Classic\Save::register();
 	}
 
 	/**
