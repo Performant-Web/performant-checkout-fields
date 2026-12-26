@@ -31,6 +31,9 @@ final class Plugin {
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
+		// Outside the gate, so it can report a WooCommerce that is too old.
+		Health\SiteHealthTest::register();
+
 		// Without a recent enough WooCommerce our code stays inert and our screen is absent; no notice (SPEC §12, §14).
 		if ( Lifecycle::woocommerce_ready() ) {
 			self::register_components();
@@ -59,6 +62,7 @@ final class Plugin {
 		Express\Guard::unregister();
 		Orders\Display::unregister();
 		Privacy::unregister();
+		Health\SiteHealthTest::unregister();
 		self::$booted = false;
 	}
 
