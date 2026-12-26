@@ -176,9 +176,9 @@ Each has a test in §12.
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Field definitions (up to 30) and core-field settings | option `perfcf_fields`, autoload on (the block checkout registers fields on every request that loads WooCommerce, so it must be in the preloaded options to add 0 queries) | empty | Yes, unless "Keep data" is ticked |
-| Added-field values, classic | order meta `_perfcf_<key>` (HPOS-safe, via the order object) | none | Yes, unless "Keep data" (batched) |
+| Added-field values, classic | one order meta row per value: `_perfcf_<key>`, and `_perfcf_shipping_<key>` for an address field's shipping value (HPOS-safe, via the order object) | none | Yes, unless "Keep data" (batched) |
 | Added-field values, block | WooCommerce's own order meta for additional fields, read through its helper | none | Same |
-| Label as placed | order meta `_perfcf_label_<key>` | none | Same |
+| Labels as placed | one order meta row `_perfcf_labels`: an array of field key to label | none | Same |
 | Keep data on uninstall | option `perfcf_keep_data` | off | Yes |
 
 No custom tables, no transients, no cron.
@@ -213,7 +213,7 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | Front-end page that is not the checkout (active vs inactive) | +0 queries, 0 bytes of our code (PR gate); time recorded, judged nightly | QUALITY.md §5 |
 | Classic checkout page load | +0 queries (the option is preloaded), 0 bytes of our JS and CSS; time recorded | QUALITY.md §5 |
 | Block checkout page load | +0 queries, 0 bytes of our JS and CSS (fields are registered in PHP and drawn by WooCommerce) | QUALITY.md §5 |
-| The request where an order is placed (classic and Store API) | ≤ 2 extra queries per order (saving values with the order's own save), ≤ 20 ms on the large fixture | a test on that request |
+| The request where an order is placed (classic and Store API) | One extra query per added field that has a value, plus one for the labels (saving values with the order's own save; WooCommerce writes each meta row with its own query), ≤ 20 ms on the large fixture | a test on that request |
 | Our admin screen | ≤ 15 queries; opens in ≤ 500 ms on a store with 30 fields | measured at release |
 | Background work | none; uninstall deletion runs in batches of 500 orders, 20 s per batch | QUALITY.md large fixture |
 
