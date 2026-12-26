@@ -215,7 +215,7 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | Classic checkout page load | +0 queries (the option is preloaded), 0 bytes of our JS and CSS; time recorded | QUALITY.md §5 |
 | Block checkout page load | +0 queries, 0 bytes of our JS and CSS (fields are registered in PHP and drawn by WooCommerce) | QUALITY.md §5 |
 | The request where an order is placed (classic and Store API) | One extra query per added field that has a value, plus one for the labels (saving values with the order's own save; WooCommerce writes each meta row with its own query), ≤ 20 ms on the large fixture | a test on that request |
-| Our admin screen | ≤ 15 queries; opens in ≤ 500 ms on a store with 30 fields | measured at release |
+| Our admin screen | ≤ 25 queries (the Diagnostics block at its foot reads the theme, the checkout page and the core-field settings); opens in ≤ 500 ms on a store with 30 fields | measured at release |
 | Background work | none; uninstall deletion runs in batches of 500 orders, 20 s per batch | QUALITY.md large fixture |
 
 ## 11. Compatibility

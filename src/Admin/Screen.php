@@ -42,6 +42,20 @@ final class Screen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
+	}
+
+	/**
+	 * Load the copy script on our screen and nowhere else.
+	 *
+	 * @param string $hook_suffix The admin page's hook suffix.
+	 */
+	public static function enqueue( $hook_suffix ): void {
+		if ( '' === self::$hook || self::$hook !== $hook_suffix ) {
+			return;
+		}
+		wp_enqueue_script( 'perfcf-diagnostics', plugins_url( 'assets/js/diagnostics.js', PERFCF_FILE ), array(), PERFCF_VERSION, true );
+		wp_localize_script( 'perfcf-diagnostics', 'perfcfDiagnostics', array( 'copied' => __( 'Copied.', 'performant-checkout-fields-for-woocommerce' ) ) );
 	}
 
 	/**
@@ -243,6 +257,7 @@ final class Screen {
 				'lists'   => Sorter::lists(),
 			);
 			require __DIR__ . '/views/core-fields.php';
+			require __DIR__ . '/views/diagnostics.php';
 			return;
 		}
 
@@ -270,6 +285,7 @@ final class Screen {
 			);
 		}
 		require __DIR__ . '/views/added-fields.php';
+		require __DIR__ . '/views/diagnostics.php';
 	}
 
 	/**

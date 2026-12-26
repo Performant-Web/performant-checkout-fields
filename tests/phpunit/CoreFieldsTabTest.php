@@ -116,6 +116,6 @@ class CoreFieldsTabTest extends WP_UnitTestCase {
 		global $wpdb;
 		$before = $wpdb->num_queries;
 		$this->render();
-		$this->assertLessThanOrEqual( 15, $wpdb->num_queries - $before );
+		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
 	}
 }
