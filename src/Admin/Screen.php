@@ -56,6 +56,20 @@ final class Screen {
 		}
 		wp_enqueue_script( 'perfcf-diagnostics', plugins_url( 'assets/js/diagnostics.js', PERFCF_FILE ), array(), PERFCF_VERSION, true );
 		wp_localize_script( 'perfcf-diagnostics', 'perfcfDiagnostics', array( 'copied' => __( 'Copied.', 'performant-checkout-fields-for-woocommerce' ) ) );
+		self::enqueue_product_search();
+	}
+
+	/**
+	 * WooCommerce's own product search for the "Show this field" section (F13), on our screen only.
+	 */
+	private static function enqueue_product_search(): void {
+		wp_enqueue_style( 'woocommerce_admin_styles' );
+		wp_enqueue_script( 'wc-enhanced-select' );
+		wp_add_inline_script(
+			'wc-enhanced-select',
+			'if ( typeof wc_enhanced_select_params !== "undefined" ) { wc_enhanced_select_params.i18n_no_matches = ' . wp_json_encode( __( 'No products found', 'performant-checkout-fields-for-woocommerce' ) ) . '; }',
+			'after'
+		);
 	}
 
 	/**

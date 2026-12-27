@@ -62,6 +62,7 @@ The `perfcf_order_values` filter receives that list and the order (or null) and 
 * Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
 * Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
 * Textarea values keep their line breaks in those HTML views, and stay escaped.
+* Added fields: a "Show this field" section on the add and edit form: show a field only when another field has a value, or when the cart has chosen products or categories. On the block checkout the field is always shown and never required.
 * Classic checkout: a field with a cart rule is left out when the cart doesn't match, and a field whose condition or cart rule doesn't apply at the order is neither required nor stored (express payments don't mark it "Not collected"). A deleted product or category is removed from the rules.
 * Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded and shown as "Not collected" in the order screen's Checkout fields box.
 * Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
