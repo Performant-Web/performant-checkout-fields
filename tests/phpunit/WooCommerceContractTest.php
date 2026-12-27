@@ -271,4 +271,41 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 		$this->assertSame( 's', $order->get_meta( '_wc_shipping/perfcf-test/shipping-note', true ) );
 		$this->assertSame( 'yes', $storage->get_field_from_object( 'perfcf-test/gift', $order, 'other' ) );
 	}
+
+	/**
+	 * Item 8: a registered field accepts JSON Schema rules in `required` and `hidden`, and WooCommerce then counts it as conditional.
+	 */
+	public function test_required_and_hidden_accept_rules_and_mark_the_field_conditional(): void {
+		$rule = array(
+			'type'       => 'object',
+			'properties' => array(
+				'cart' => array(
+					'properties' => array(
+						'needs_shipping' => array( 'const' => true ),
+					),
+				),
+			),
+		);
+		$this->register(
+			array(
+				'id'       => 'perfcf-test/conditional',
+				'label'    => 'Conditional',
+				'location' => 'order',
+				'required' => $rule,
+				'hidden'   => $rule,
+			)
+		);
+		$this->register(
+			array(
+				'id'       => 'perfcf-test/plain',
+				'label'    => 'Plain',
+				'location' => 'order',
+			)
+		);
+
+		$fields = Package::container()->get( CheckoutFields::class );
+		$this->assertSame( 'order', $fields->get_field_location( 'perfcf-test/conditional' ) );
+		$this->assertTrue( $fields->is_conditional_field( 'perfcf-test/conditional' ) );
+		$this->assertFalse( $fields->is_conditional_field( 'perfcf-test/plain' ) );
+	}
 }
