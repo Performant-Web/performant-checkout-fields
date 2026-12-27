@@ -10,6 +10,8 @@ const OPTIONS = [ 'woocommerce_checkout_page_id', 'woocommerce_cheque_settings',
 let productId = 0;
 let classicPageId = 0;
 let classicUrl = '';
+let blockCheckoutId = '';
+let recreatedCheckoutPage = false;
 const saved: Record< string, string > = {};
 
 function quote( text: string ): string {
@@ -46,6 +48,13 @@ test.describe( 'Textarea and radio', () => {
 		setOption( 'woocommerce_cheque_settings', JSON.stringify( { enabled: 'yes', title: 'Check payments' } ) );
 		setOption( 'woocommerce_coming_soon', '"no"' );
 		setOption( 'woocommerce_default_country', '"GB"' );
+		// The org specs delete every page, WooCommerce's own checkout page with them: make it again for the block half.
+		blockCheckoutId = saved.woocommerce_checkout_page_id.replace( /"/g, '' );
+		if ( 'gone' === wpCli( `eval 'echo get_post( ${ Number( blockCheckoutId ) } ) ? "present" : "gone";'` ).trim() ) {
+			wpCli( `eval 'WC_Install::create_pages();'` );
+			blockCheckoutId = wpCli( 'option get woocommerce_checkout_page_id' ).trim();
+			recreatedCheckoutPage = true;
+		}
 		const page = await requestUtils.createPage( { title: 'Classic checkout', content: '[woocommerce_checkout]', status: 'publish' } );
 		classicPageId = page.id;
 		classicUrl = page.link;
@@ -59,6 +68,9 @@ test.describe( 'Textarea and radio', () => {
 
 	test.afterAll( async ( { requestUtils } ) => {
 		wpCli( 'option delete perfcf_fields' );
+		if ( recreatedCheckoutPage ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ blockCheckoutId }`, params: { force: true } } );
+		}
 		for ( const name of OPTIONS ) {
 			if ( saved[ name ] && 'false' !== saved[ name ] ) {
 				setOption( name, saved[ name ] );
@@ -125,12 +137,11 @@ test.describe( 'Textarea and radio', () => {
 		await expect( box ).toContainText( 'Line two' );
 
 		// Block checkout: WooCommerce's own checkout page.
-		const original = saved.woocommerce_checkout_page_id.replace( /"/g, '' );
-		wpCli( `option update woocommerce_checkout_page_id ${ original }` );
+		wpCli( `option update woocommerce_checkout_page_id ${ blockCheckoutId }` );
 		context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		page = await context.newPage();
 		await page.goto( `/?add-to-cart=${ productId }` );
-		await page.goto( `/?page_id=${ original }` );
+		await page.goto( `/?page_id=${ blockCheckoutId }` );
 		await expect( page.getByLabel( 'Delivery note' ) ).toBeVisible();
 		await expect( page.locator( 'select' ).filter( { hasText: 'Email' } ) ).toHaveCount( 1 );
 		await expect( page.locator( 'input[type=radio]' ) ).toHaveCount( 0 );
