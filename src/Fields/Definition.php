@@ -15,7 +15,9 @@ use WP_Error;
  */
 final class Definition {
 
-	const TYPES       = array( 'text', 'select', 'checkbox', 'date' );
+	const TYPES       = array( 'text', 'select', 'checkbox', 'date', 'textarea', 'radio' );
+	const TESTS       = array( 'is', 'is_not', 'any', 'empty', 'checked', 'not_checked' );
+	const MAX_CART    = 20;
 	const LOCATIONS   = array( 'contact', 'address', 'order' );
 	const MAX_TEXT    = 100;
 	const MAX_KEY     = 40;
@@ -63,20 +65,150 @@ final class Definition {
 			return $key;
 		}
 
-		$options = 'select' === $type ? self::options( $input['options'] ?? array() ) : array();
-		if ( 'select' === $type && array() === $options ) {
+		$has_options = in_array( $type, array( 'select', 'radio' ), true );
+		$options     = $has_options ? self::options( $input['options'] ?? array() ) : array();
+		if ( $has_options && array() === $options ) {
 			return self::error( __( 'Add at least one option', 'performant-checkout-fields-for-woocommerce' ) );
 		}
 
-		return array(
-			'key'         => $key,
-			'type'        => $type,
-			'label'       => $label,
-			'location'    => $location,
-			'required'    => filter_var( $input['required'] ?? false, FILTER_VALIDATE_BOOLEAN ),
-			'placeholder' => in_array( $type, array( 'text', 'date' ), true ) ? self::plain( self::text_input( $input, 'placeholder' ) ) : '',
-			'options'     => $options,
+		$rules = self::rules( $input, $key, $existing );
+		if ( $rules instanceof WP_Error ) {
+			return $rules;
+		}
+
+		return array_merge(
+			array(
+				'key'         => $key,
+				'type'        => $type,
+				'label'       => $label,
+				'location'    => $location,
+				'required'    => filter_var( $input['required'] ?? false, FILTER_VALIDATE_BOOLEAN ),
+				'placeholder' => in_array( $type, array( 'text', 'date', 'textarea' ), true ) ? self::plain( self::text_input( $input, 'placeholder' ) ) : '',
+				'options'     => $options,
+			),
+			$rules
 		);
+	}
+
+	/**
+	 * The optional `condition` and `cart` keys, or why they can't be saved (F12, F13).
+	 *
+	 * @param array<mixed> $input    What the settings screen sent.
+	 * @param string       $key      Key of the field being saved.
+	 * @param array<mixed> $existing Stored added fields.
+	 * @return array<string, mixed>|WP_Error Empty when the field is always shown.
+	 */
+	private static function rules( array $input, $key, array $existing ) {
+		if ( 'when' !== self::text_input( $input, 'show' ) ) {
+			return array();
+		}
+		$condition_on = filter_var( $input['condition_on'] ?? false, FILTER_VALIDATE_BOOLEAN );
+		$cart_on      = filter_var( $input['cart_on'] ?? false, FILTER_VALIDATE_BOOLEAN );
+		if ( ! $condition_on && ! $cart_on ) {
+			return self::error( __( 'Choose a field, or products or categories, or pick Always.', 'performant-checkout-fields-for-woocommerce' ) );
+		}
+		foreach ( $existing as $other ) {
+			if ( is_array( $other ) && isset( $other['condition']['field'] ) && $other['condition']['field'] === $key ) {
+				return self::error( __( 'Other fields are shown only when this one has a value, so it must always be shown.', 'performant-checkout-fields-for-woocommerce' ) );
+			}
+		}
+
+		$rules = array();
+		if ( $condition_on ) {
+			$condition = self::condition( is_array( $input['condition'] ?? null ) ? $input['condition'] : array(), $key, $existing );
+			if ( $condition instanceof WP_Error ) {
+				return $condition;
+			}
+			$rules['condition'] = $condition;
+		}
+		if ( $cart_on ) {
+			$cart = self::cart( is_array( $input['cart'] ?? null ) ? $input['cart'] : array() );
+			if ( $cart instanceof WP_Error ) {
+				return $cart;
+			}
+			$rules['cart'] = $cart;
+		}
+		return $rules;
+	}
+
+	/**
+	 * A checked condition: the source field, the test and the value to compare with.
+	 *
+	 * @param array<mixed> $input    The posted `condition` member.
+	 * @param string       $key      Key of the field being saved.
+	 * @param array<mixed> $existing Stored added fields.
+	 * @return array<string, string>|WP_Error
+	 */
+	private static function condition( array $input, $key, array $existing ) {
+		$source_key = self::text_input( $input, 'field' );
+		$source     = $source_key === $key ? null : self::find( $existing, $source_key );
+		if ( null === $source || isset( $source['condition'] ) || isset( $source['cart'] ) ) {
+			return self::error( __( 'Choose a field that is always shown', 'performant-checkout-fields-for-woocommerce' ) );
+		}
+
+		$test     = self::text_input( $input, 'test' );
+		$checkbox = isset( $source['type'] ) && 'checkbox' === $source['type'];
+		$allowed  = $checkbox ? array( 'checked', 'not_checked' ) : array( 'is', 'is_not', 'any', 'empty' );
+		if ( ! in_array( $test, $allowed, true ) ) {
+			return self::error( __( 'Choose a test for this field.', 'performant-checkout-fields-for-woocommerce' ) );
+		}
+
+		$value = '';
+		if ( in_array( $test, array( 'is', 'is_not' ), true ) ) {
+			$value = self::plain( self::text_input( $input, 'value' ) );
+			if ( '' === $value ) {
+				return self::error( __( 'Enter the value to compare with.', 'performant-checkout-fields-for-woocommerce' ) );
+			}
+			$options = isset( $source['options'] ) && is_array( $source['options'] ) ? $source['options'] : array();
+			if ( isset( $source['type'] ) && in_array( $source['type'], array( 'select', 'radio' ), true ) && ! in_array( $value, $options, true ) ) {
+				$label = isset( $source['label'] ) && is_string( $source['label'] ) ? $source['label'] : $source_key;
+				/* translators: 1: field label, 2: its options, comma separated. */
+				return self::error( sprintf( __( "Type one of %1\$s's options: %2\$s.", 'performant-checkout-fields-for-woocommerce' ), $label, implode( ', ', $options ) ) );
+			}
+		}
+		return array(
+			'field' => $source_key,
+			'test'  => $test,
+			'value' => $value,
+		);
+	}
+
+	/**
+	 * A checked cart rule: product and category ids, at most 20 together.
+	 *
+	 * @param array<mixed> $input The posted `cart` member.
+	 * @return array<string, int[]>|WP_Error
+	 */
+	private static function cart( array $input ) {
+		$cart  = array(
+			'products'   => self::ids( $input['products'] ?? array() ),
+			'categories' => self::ids( $input['categories'] ?? array() ),
+		);
+		$total = count( $cart['products'] ) + count( $cart['categories'] );
+		if ( 0 === $total ) {
+			return self::error( __( 'Choose at least one product or category.', 'performant-checkout-fields-for-woocommerce' ) );
+		}
+		if ( $total > self::MAX_CART ) {
+			return self::error( sprintf( /* translators: %d: the most products and categories one field can use. */ __( 'You can choose up to %d products and categories. Remove one to add another.', 'performant-checkout-fields-for-woocommerce' ), self::MAX_CART ) );
+		}
+		return $cart;
+	}
+
+	/**
+	 * Positive integer ids from posted values: junk and duplicates dropped, order kept.
+	 *
+	 * @param mixed $raw Posted ids.
+	 * @return int[]
+	 */
+	private static function ids( $raw ) {
+		$ids = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $id ) {
+			$id = is_scalar( $id ) ? (string) $id : '';
+			if ( ctype_digit( $id ) && (int) $id > 0 && ! in_array( (int) $id, $ids, true ) ) {
+				$ids[] = (int) $id;
+			}
+		}
+		return $ids;
 	}
 
 	/**
@@ -95,6 +227,8 @@ final class Definition {
 			$value = in_array( strtolower( $value ), array( '1', 'on' ), true ) ? '1' : '';
 		} elseif ( 'text' === $type ) {
 			$value = sanitize_text_field( $value );
+		} elseif ( 'textarea' === $type ) {
+			$value = sanitize_textarea_field( $value );
 		}
 
 		if ( '' === $value ) {
@@ -118,11 +252,11 @@ final class Definition {
 	 * @return string|WP_Error
 	 */
 	private static function check_value( $type, $label, $value, $options ) {
-		if ( 'text' === $type && mb_strlen( $value ) > self::MAX_VALUE ) {
+		if ( in_array( $type, array( 'text', 'textarea' ), true ) && mb_strlen( $value ) > self::MAX_VALUE ) {
 			/* translators: %s: field label. */
 			return self::error( sprintf( __( '%s is too long. Use 1,000 characters or fewer.', 'performant-checkout-fields-for-woocommerce' ), $label ) );
 		}
-		if ( 'select' === $type && ! in_array( $value, is_array( $options ) ? $options : array(), true ) ) {
+		if ( in_array( $type, array( 'select', 'radio' ), true ) && ! in_array( $value, is_array( $options ) ? $options : array(), true ) ) {
 			/* translators: %s: field label. */
 			return self::error( sprintf( __( '%s: choose one of the options.', 'performant-checkout-fields-for-woocommerce' ), $label ) );
 		}

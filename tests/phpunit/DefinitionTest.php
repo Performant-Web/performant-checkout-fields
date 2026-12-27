@@ -47,7 +47,7 @@ class DefinitionTest extends WP_UnitTestCase {
 	}
 
 	public function test_each_type_and_location_is_accepted() {
-		foreach ( array( 'text', 'select', 'checkbox', 'date' ) as $type ) {
+		foreach ( array( 'text', 'select', 'checkbox', 'date', 'textarea', 'radio' ) as $type ) {
 			foreach ( array( 'contact', 'address', 'order' ) as $location ) {
 				$result = Definition::validate(
 					$this->input(
@@ -68,7 +68,7 @@ class DefinitionTest extends WP_UnitTestCase {
 	}
 
 	public function test_unknown_type_and_location_are_refused() {
-		$this->assert_error( 'Choose a field type.', Definition::validate( $this->input( array( 'type' => 'radio' ) ), array(), array() ) );
+		$this->assert_error( 'Choose a field type.', Definition::validate( $this->input( array( 'type' => 'number' ) ), array(), array() ) );
 		$this->assert_error( 'Choose where the field goes.', Definition::validate( $this->input( array( 'location' => 'shipping' ) ), array(), array() ) );
 	}
 
@@ -317,5 +317,142 @@ class DefinitionTest extends WP_UnitTestCase {
 		$property = new \ReflectionProperty( \WC_Checkout::class, 'fields' );
 		$property->setAccessible( true );
 		$property->setValue( WC()->checkout(), null );
+	}
+
+	private function source( $key, $type = 'text', $options = array(), $condition = null, $cart = null ) {
+		$field            = $this->stored( $key );
+		$field['type']    = $type;
+		$field['options'] = $options;
+		if ( null !== $condition ) {
+			$field['condition'] = $condition;
+		}
+		if ( null !== $cart ) {
+			$field['cart'] = $cart;
+		}
+		return $field;
+	}
+
+	private function condition( $field, $test, $value = '' ) {
+		$condition          = array();
+		$condition['field'] = $field;
+		$condition['test']  = $test;
+		$condition['value'] = $value;
+		return $condition;
+	}
+
+	private function when_condition( $field, $test, $value = '', $more = array() ) {
+		$more['show']         = 'when';
+		$more['condition_on'] = '1';
+		$more['condition']    = $this->condition( $field, $test, $value );
+		return $this->input( $more );
+	}
+
+	private function when_cart( $cart ) {
+		return $this->input(
+			array(
+				'show'    => 'when',
+				'cart_on' => '1',
+				'cart'    => $cart,
+			)
+		);
+	}
+
+	private function validate( $input, $existing = array() ) {
+		return Definition::validate( $input, $existing, array() );
+	}
+
+	public function test_radio_needs_options_and_stores_them() {
+		$this->assert_error( 'Add at least one option', $this->validate( $this->input( array( 'type' => 'radio' ) ) ) );
+		$input  = $this->input(
+			array(
+				'type'    => 'radio',
+				'options' => "Email\nPhone",
+			)
+		);
+		$result = $this->validate( $input );
+		$this->assertSame( array( 'Email', 'Phone' ), $result['options'] );
+	}
+
+	public function test_textarea_values() {
+		$field = $this->source( 'notes', 'textarea' );
+		$this->assertSame( "a\nbc", Definition::validate_value( $field, "a\nb<b>c</b>" ) );
+		$this->assertSame( 1000, strlen( Definition::validate_value( $field, str_repeat( 'x', 1000 ) ) ) );
+		$this->assert_error( 'too long', Definition::validate_value( $field, str_repeat( 'x', 1001 ) ) );
+	}
+
+	public function test_radio_value_must_be_an_option() {
+		$field = $this->source( 'how', 'radio', array( 'Email', 'Phone' ) );
+		$this->assertSame( 'Email', Definition::validate_value( $field, 'Email' ) );
+		$this->assert_error( 'choose one of the options', Definition::validate_value( $field, 'Fax' ) );
+	}
+
+	public function test_condition_source_must_be_always_shown() {
+		$plain    = $this->source( 'plain' );
+		$existing = array(
+			$plain,
+			$this->source( 'has_cond', 'text', array(), $this->condition( 'plain', 'any' ) ),
+			$this->source( 'has_cart', 'text', array(), null, array( 'products' => array( 1 ) ) ),
+		);
+		foreach ( array( 'po_number', 'missing', 'has_cond', 'has_cart' ) as $source ) {
+			$this->assert_error( 'Choose a field that is always shown', $this->validate( $this->when_condition( $source, 'any' ), $existing ) );
+		}
+		$result = $this->validate( $this->when_condition( 'plain', 'any' ), $existing );
+		$this->assertSame( $this->condition( 'plain', 'any' ), $result['condition'] );
+	}
+
+	public function test_a_source_cannot_get_a_rule() {
+		$existing = array(
+			$this->source( 'po_number' ),
+			$this->source( 'child', 'text', array(), $this->condition( 'po_number', 'any' ) ),
+			$this->source( 'other' ),
+		);
+		$input    = $this->when_condition( 'other', 'any', '', array( 'original_key' => 'po_number' ) );
+		$this->assert_error( 'so it must always be shown', $this->validate( $input, $existing ) );
+	}
+
+	public function test_tests_must_fit_the_source_type() {
+		$existing = array(
+			$this->source( 'agree', 'checkbox' ),
+			$this->source( 'name' ),
+			$this->source( 'how', 'select', array( 'A', 'B' ) ),
+		);
+		$this->assert_error( 'Choose a test', $this->validate( $this->when_condition( 'name', 'checked' ), $existing ) );
+		$this->assert_error( 'Choose a test', $this->validate( $this->when_condition( 'agree', 'is', 'x' ), $existing ) );
+		$this->assert_error( 'Enter the value', $this->validate( $this->when_condition( 'name', 'is' ), $existing ) );
+		$this->assert_error( "Type one of how's options: A, B.", $this->validate( $this->when_condition( 'how', 'is', 'C' ), $existing ) );
+		$this->assertIsArray( $this->validate( $this->when_condition( 'how', 'is_not', 'A' ), $existing ) );
+		$result = $this->validate( $this->when_condition( 'agree', 'checked', 'junk' ), $existing );
+		$this->assertSame( '', $result['condition']['value'] );
+	}
+
+	public function test_show_always_stores_no_rules() {
+		$input         = $this->when_condition( 'name', 'any', '', array( 'cart_on' => '1' ) );
+		$input['show'] = 'always';
+		$result        = $this->validate( $input, array( $this->source( 'name' ) ) );
+		$this->assertArrayNotHasKey( 'condition', $result );
+		$this->assertArrayNotHasKey( 'cart', $result );
+		$this->assert_error( 'or pick Always', $this->validate( $this->input( array( 'show' => 'when' ) ) ) );
+	}
+
+	public function test_cart_ids_and_limit() {
+		$result = $this->validate( $this->when_cart( array( 'products' => array( '3', '3', '-1', 'x', '7' ) ) ) );
+		$this->assertSame( array( 3, 7 ), $result['cart']['products'] );
+		$this->assert_error( 'Choose at least one', $this->validate( $this->when_cart( array() ) ) );
+
+		$twenty = array(
+			'products'   => range( 1, 10 ),
+			'categories' => range( 101, 110 ),
+		);
+		$this->assertIsArray( $this->validate( $this->when_cart( $twenty ) ) );
+		$twenty['categories'][] = 111;
+		$this->assert_error( 'up to 20 products and categories', $this->validate( $this->when_cart( $twenty ) ) );
+	}
+
+	public function test_condition_and_cart_together() {
+		$input         = $this->when_condition( 'name', 'empty', '', array( 'cart_on' => '1' ) );
+		$input['cart'] = array( 'categories' => array( '5' ) );
+		$result        = $this->validate( $input, array( $this->source( 'name' ) ) );
+		$this->assertSame( 'name', $result['condition']['field'] );
+		$this->assertSame( array( 5 ), $result['cart']['categories'] );
 	}
 }
