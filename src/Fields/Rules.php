@@ -23,9 +23,12 @@ final class Rules {
 	 * @return bool
 	 */
 	public static function applies( array $field, array $values, array $cart, array $fields ) {
-		$applies = self::condition_holds( $field, $values, $fields ) && self::cart_holds( $field, $cart );
+		if ( ! self::condition_holds( $field, $values, $fields ) || ! self::cart_holds( $field, $cart ) ) {
+			// The filter can only hide a field (SPEC §9), so a field already hidden never reaches it.
+			return false;
+		}
 
-		return (bool) apply_filters( 'perfcf_field_applies', $applies, $field, $values );
+		return (bool) apply_filters( 'perfcf_field_applies', true, $field, $values );
 	}
 
 	/**

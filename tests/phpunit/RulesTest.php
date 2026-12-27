@@ -189,6 +189,50 @@ class RulesTest extends WP_UnitTestCase {
 		$this->assertFalse( Rules::applies( array( 'key' => 'x' ), array(), array(), array() ) );
 	}
 
+	public function test_the_filter_cannot_show_a_field_whose_condition_fails() {
+		add_filter( 'perfcf_field_applies', '__return_true' );
+		$field = $this->field( 'is', 'Business' );
+		$this->assertFalse( Rules::applies( $field, array( 'type' => 'Private' ), array(), $this->fields() ) );
+	}
+
+	public function test_the_filter_cannot_show_a_field_whose_cart_rule_fails() {
+		add_filter( 'perfcf_field_applies', '__return_true' );
+		$field         = array( 'key' => 'gift' );
+		$field['cart'] = $this->ids( array( 5 ) );
+		$this->assertFalse( Rules::applies( $field, array(), $this->ids( array( 6 ) ), array() ) );
+	}
+
+	public function test_the_filter_runs_only_for_a_field_that_applies() {
+		$calls = 0;
+		add_filter(
+			'perfcf_field_applies',
+			function ( $applies ) use ( &$calls ) {
+				++$calls;
+				return $applies;
+			}
+		);
+		$failing = $this->field( 'is', 'Business' );
+		Rules::applies( $failing, array( 'type' => 'Private' ), array(), $this->fields() );
+		$this->assertSame( 0, $calls );
+
+		$holding = $this->field( 'is', 'Business' );
+		Rules::applies( $holding, array( 'type' => 'Business' ), array(), $this->fields() );
+		$this->assertSame( 1, $calls );
+	}
+
+	public function test_the_filter_gets_true_when_the_field_applies() {
+		$received = null;
+		add_filter(
+			'perfcf_field_applies',
+			function ( $applies ) use ( &$received ) {
+				$received = $applies;
+				return $applies;
+			}
+		);
+		Rules::applies( $this->field( 'is', 'Business' ), array( 'type' => 'Business' ), array(), $this->fields() );
+		$this->assertTrue( $received );
+	}
+
 	public function test_has_cart_rule_and_needs_categories() {
 		$products   = array( 'cart' => $this->ids( array( 1 ), array() ) );
 		$categories = array( 'cart' => $this->ids( array(), array( 2 ) ) );
