@@ -26,6 +26,11 @@ final class Register {
 
 	const STATES = array( 'required', 'optional', 'hidden' );
 
+	const BLOCK_TYPES = array(
+		'radio'    => 'select',
+		'textarea' => 'text',
+	);
+
 	/**
 	 * Hook registration, the option filters and the label save.
 	 */
@@ -79,12 +84,14 @@ final class Register {
 	 * @return array<string, mixed>
 	 */
 	private static function args( array $field ) {
+		$type = self::block_type( $field['type'] );
 		$args = array(
 			'id'                => 'perfcf/' . $field['key'],
 			'label'             => is_string( $field['label'] ?? null ) ? $field['label'] : '',
 			'location'          => $field['location'],
-			'type'              => $field['type'],
-			'required'          => ! empty( $field['required'] ),
+			'type'              => $type,
+			// Rules are classic-only: a field that is shown or skipped by one can't be required on the block checkout.
+			'required'          => ! empty( $field['required'] ) && ! self::has_rule( $field ),
 			'validate_callback' => static function ( $value ) use ( $field ) {
 				// Empty and required is WooCommerce's own message.
 				if ( '' === $value || null === $value ) {
@@ -98,7 +105,7 @@ final class Register {
 				return $result instanceof WP_Error ? $value : $result;
 			},
 		);
-		if ( 'select' === $field['type'] ) {
+		if ( 'select' === $type ) {
 			$args['options'] = array();
 			foreach ( is_array( $field['options'] ?? null ) ? $field['options'] : array() as $option ) {
 				$args['options'][] = array(
@@ -107,10 +114,30 @@ final class Register {
 				);
 			}
 		}
-		if ( ! empty( $field['placeholder'] ) && in_array( $field['type'], array( 'text', 'select' ), true ) ) {
+		if ( ! empty( $field['placeholder'] ) && in_array( $type, array( 'text', 'select' ), true ) ) {
 			$args['placeholder'] = $field['placeholder'];
 		}
 		return $args;
+	}
+
+	/**
+	 * The block checkout has four types: a radio is drawn as a select and a textarea as a text field. The stored
+	 * definition keeps its own type, so the value rules are the classic ones.
+	 *
+	 * @param string $type Stored type.
+	 * @return string
+	 */
+	private static function block_type( $type ) {
+		return self::BLOCK_TYPES[ $type ] ?? $type;
+	}
+
+	/**
+	 * Whether the stored field has a condition or a cart rule (the stored keys exist only when a rule is set).
+	 *
+	 * @param array<mixed> $field Stored definition.
+	 */
+	private static function has_rule( array $field ): bool {
+		return isset( $field['condition'] ) || isset( $field['cart'] );
 	}
 
 	/**

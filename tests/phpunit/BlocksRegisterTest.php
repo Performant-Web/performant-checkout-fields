@@ -11,6 +11,7 @@ use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
 use Automattic\WooCommerce\Blocks\Package;
 use Performant\CheckoutFields\Blocks\Register;
 use Performant\CheckoutFields\Fields\Store;
+use WP_Error;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -33,7 +34,7 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 	public function tear_down() {
 		if ( function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
 			$fields = Package::container()->get( CheckoutFields::class );
-			foreach ( array( 'po_number', 'size', 'nick' ) as $key ) {
+			foreach ( array( 'po_number', 'size', 'nick', 'contact_pref', 'notes' ) as $key ) {
 				$fields->deregister_checkout_field( 'perfcf/' . $key );
 			}
 			Register::unregister();
@@ -122,6 +123,79 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 
 		$this->assertSame( 400, $result->get_status(), wp_json_encode( $result->get_data() ) );
 		$this->assertStringContainsString( 'PO number', wp_json_encode( $result->get_data() ) );
+	}
+
+	public function test_a_radio_registers_as_a_select_with_its_options() {
+		$args = $this->registered_args( $this->field( 'contact_pref', 'contact', 'radio', array( 'options' => array( 'Email', 'Phone' ) ) ) );
+
+		$this->assertSame( 'select', $args['type'] );
+		$this->assertSame(
+			array(
+				array(
+					'value' => 'Email',
+					'label' => 'Email',
+				),
+				array(
+					'value' => 'Phone',
+					'label' => 'Phone',
+				),
+			),
+			$args['options']
+		);
+	}
+
+	public function test_a_textarea_registers_as_a_text_field_with_its_placeholder() {
+		$args = $this->registered_args( $this->field( 'notes', 'order', 'textarea', array( 'placeholder' => 'Gate codes' ) ) );
+
+		$this->assertSame( 'text', $args['type'] );
+		$this->assertSame( 'Gate codes', $args['placeholder'] );
+	}
+
+	public function test_a_field_with_a_condition_or_a_cart_rule_registers_as_optional() {
+		$conditional = $this->registered_args(
+			$this->field(
+				'po_number',
+				'order',
+				'text',
+				array(
+					'required'  => true,
+					'condition' => array( 'field' => 'size' ),
+				)
+			)
+		);
+		$cart        = $this->registered_args(
+			$this->field(
+				'nick',
+				'order',
+				'text',
+				array(
+					'required' => true,
+					'cart'     => array(
+						'products'   => array( 7 ),
+						'categories' => array(),
+					),
+				)
+			)
+		);
+		$plain       = $this->registered_args( $this->field( 'size', 'order', 'text', array( 'required' => true ) ) );
+
+		$this->assertFalse( $conditional['required'] );
+		$this->assertFalse( $cart['required'] );
+		$this->assertTrue( $plain['required'] );
+	}
+
+	public function test_a_mapped_radio_refuses_a_value_outside_its_options() {
+		$args = $this->registered_args( $this->field( 'contact_pref', 'contact', 'radio', array( 'options' => array( 'Email', 'Phone' ) ) ) );
+
+		$this->assertInstanceOf( WP_Error::class, call_user_func( $args['validate_callback'], 'Fax' ) );
+		$this->assertNull( call_user_func( $args['validate_callback'], 'Phone' ) );
+	}
+
+	public function test_a_mapped_textarea_refuses_more_than_1000_characters() {
+		$args = $this->registered_args( $this->field( 'notes', 'order', 'textarea' ) );
+
+		$this->assertInstanceOf( WP_Error::class, call_user_func( $args['validate_callback'], str_repeat( 'a', 1001 ) ) );
+		$this->assertNull( call_user_func( $args['validate_callback'], str_repeat( 'a', 1000 ) ) );
 	}
 
 	public function test_company_required_without_a_company_is_refused() {
@@ -237,6 +311,28 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 			)
 		);
 		return rest_do_request( $request );
+	}
+
+	/**
+	 * The arguments Register passes to WooCommerce for one stored field, captured at the perfcf_field_args filter.
+	 *
+	 * @param array<string, mixed> $field Stored definition.
+	 * @return array<string, mixed>
+	 */
+	private function registered_args( array $field ) {
+		$captured = null;
+		$this->store( array( $field ) );
+		add_filter(
+			'perfcf_field_args',
+			static function ( $args ) use ( &$captured ) {
+				$captured = $args;
+				return $args;
+			}
+		);
+
+		Register::register_fields();
+
+		return $captured;
 	}
 
 	private function set_core( $name, $state ) {
