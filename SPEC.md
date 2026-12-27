@@ -7,7 +7,7 @@
 | Slug | `performant-checkout-fields-for-woocommerce` (free on WordPress.org when checked 2026-12-25; recheck before submission). The repository is `performant-checkout-fields` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`); the block checkout part needs the WooCommerce version that has `woocommerce_register_additional_checkout_field` (§15 item 1) |
 | Research | factory `research/performant-checkout-fields.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -62,6 +62,10 @@ WooCommerce's checkout asks for fields many stores don't need (company, phone, a
 | Fields on the block checkout | v0.1: add fields in three places; hide and require three core fields | F1, F3 |
 | Show values on the order screen and in emails | v0.1 | F8 |
 | Conditional logic, file upload, more field types, per-product fields | later (not in v0.1) | §7 |
+| Conditional logic (show a field when another has a value) | **v0.2**, classic checkout | F12 |
+| More field types | **v0.2**: textarea and radio (not multi-select) | F14 |
+| Per-product and per-category fields | **v0.2**, classic checkout | F13 |
+| File upload | not in v0.2: Mike decides (PR description) | §7 |
 
 ## 5. Search keywords
 
@@ -102,6 +106,18 @@ Each has a test in §12.
 | Site Health test and Copy diagnostics | Yes |
 
 **Not doing (v1), and why:** field conditions (show a field only if another has a value); file upload (needs legal and storage rules); more field types (textarea on the block checkout, radio, multi-select); per-product or per-category fields; price-changing fields; reordering core fields in the block checkout (WooCommerce does not allow it, §15 item 1); removing country, postcode and the other protected fields; separate shipping and billing values for one added field on the block checkout (WooCommerce stores one definition in both address forms); fields for the My Account address form beyond what WooCommerce does with them.
+
+**v0.2 scope.** Written from the "later" items above; no outside connection, no new dependency, no new personal data (a textarea can hold longer text, but it is the same kind of value, kept under the same rules and the same 1,000-character limit).
+
+| Capability | In v0.2 |
+| --- | --- |
+| Classic checkout: show an added field only when another added field has a given value (**v0.2**) | Yes (F12) |
+| Classic checkout: show an added field only when the cart holds a chosen product or product category (**v0.2**) | Yes (F13) |
+| Field types textarea and radio (**v0.2**); on the block checkout a radio is drawn as a select and a textarea as a text field, because the block API has only text, select, checkbox and date (§9 hooks line) | Yes (F14) |
+| Block checkout: conditions and cart rules (**v0.2**) | Not in v0.2: the field is shown and is not required there; whether the block API can do better is §15 item 8 |
+| Multi-select type (**v0.2** candidate) | Not in v0.2: no block type, and a value that is a list needs its own storage shape (§15 item 9) |
+
+**Not in v0.2, and not decided here** (listed for Mike in the PR; nothing below is written as a feature): file upload (stores files and new personal data; legal and storage rules); price-changing fields (touches what the shopper pays); making any protected field removable or optional (conflicts with §6 item 1; §15 item 4 waits for feedback). **Still not doing:** reordering core fields on the block checkout; separate shipping and billing values for one added field on the block checkout (both are WooCommerce's limits, §15 item 1).
 
 ## 8. User flows and acceptance criteria
 
@@ -148,6 +164,26 @@ Each has a test in §12.
    - [ ] Given a removed or renamed field still used by an active `woocommerce_checkout_fields` filter of another plugin, or the block checkout absent from the checkout page, then a Site Health test says what and how to fix it. Given nothing wrong, the test passes.
 11. **F11. Lifecycle.**
    - [ ] Given uninstall with "Keep data" off, then our option and nothing else of ours remains; order meta is removed in batches. Given "Keep data" on, then nothing is removed. (§14)
+12. **F12. Show a field only when another has a value (v0.2).** In the add and edit form, a section "Show this field" has the choices "Always" (default) and "Only when…", then a field (any other added field that has no condition of its own), a test (`is`, `is not`, `has any value`, `is empty`; for a checkbox `is checked`, `is not checked`) and a value (a select's or radio's option, or free text). One condition per field; no chains, so no loops.
+   - [ ] Given "Tax ID" shown only when "Customer type" is "Business", when the classic checkout loads with "Customer type" empty, then "Tax ID" is not shown, and when the shopper picks "Business", then it appears without a page reload (a script of ours, loaded on the classic checkout only when at least one condition exists).
+   - [ ] Given the same, when an order is placed with "Customer type" = "Private" and "Tax ID" required, then the order is placed, the required error for "Tax ID" does not appear, and no value is stored for it even if one was posted (the server decides, not the script).
+   - [ ] Given the same, when an order is placed with "Customer type" = "Business" and "Tax ID" empty, then WooCommerce's required-field error for "Tax ID" shows.
+   - [ ] Given a condition whose field was deleted, then the field is shown always, and the list marks the row "Its condition's field was deleted". Nothing is written.
+   - [ ] Given a condition on a field that has a condition itself, or on itself, when the owner saves, then it is refused with "Choose a field that is always shown".
+   - [ ] Given the block checkout, then the field is shown and is not required, and the form says so under the condition ("On the block checkout this field is always shown and never required").
+   - [ ] Given a user without `manage_woocommerce`, or no nonce, then a save is refused and nothing is stored. Given only one added field exists, then the condition's field list is empty and reads "Add another field first".
+13. **F13. Show a field only for certain products or categories (v0.2).** The same section offers "Only when the cart has…" with product search or a category list (stored as ids, up to 20).
+   - [ ] Given "Gift message" shown only for category "Gifts", when the cart holds a product in "Gifts", then the classic checkout shows it, and when it does not, then it is absent and a required flag does not apply.
+   - [ ] Given the cart changes between the page load and the order (another tab), when the order is placed, then the server reads the cart at that moment: a posted value for a field whose rule no longer matches is not stored, and one that now matches and is required is refused with the normal required error.
+   - [ ] Given a product or category that was deleted, then the rule counts it as not in the cart; if every item of the rule is gone, the field is shown always and the row says so.
+   - [ ] Given more than 20 items, when saved, then the screen says the limit is reached. Given the block checkout, then the same as F12: shown, not required, and the form says so.
+   - [ ] Given a cart condition and a field condition on the same field, then both must hold (and).
+14. **F14. Textarea and radio fields (v0.2).** Add field offers two more types.
+   - [ ] Given a textarea "Delivery note", when the shopper types text with line breaks, then the order stores it as plain text with line breaks kept, sanitised as other text fields, refused above 1,000 characters (F5 rules), and the order screen, emails, thank-you and My Account show it escaped with line breaks kept.
+   - [ ] Given a radio with options "Email" and "Phone", when the classic checkout loads, then it shows both as radio buttons; when required and none is chosen, then the required error shows; when the posted value is not an option, then the order is refused with the field's error.
+   - [ ] Given a radio with no options, when saved, then "Add at least one option" shows (as F1).
+   - [ ] Given the block checkout, then a radio is registered as a select with the same options and a textarea as a text field, and the form says so under the type; their values are stored and shown like any block value.
+   - [ ] Given the privacy exporter and eraser, then radio and textarea values are exported and erased like other added values.
 
 ## 9. Design
 
@@ -171,6 +207,8 @@ Each has a test in §12.
 | 14 | `Health` | Site Health test and Copy diagnostics block | 1 |
 | 15 | `Api` | `perfcf_get_order_values()`, the filters below | 7 |
 | 16 | `Lifecycle` | Requirement check, HPOS and block checkout declarations, activation, upgrade, uninstall | WordPress |
+| 17 | `Fields\Rules` (**v0.2**) | Pure logic: given a field's condition and cart rule, the posted values and the cart's product and category ids, says whether the field applies; the one place the rule is decided, for the server and for the data the script reads | 1, 2 |
+| 18 | `Classic\Conditions` (**v0.2**) | On the classic checkout, only when a condition exists: loads one small script and prints each conditioned field's rule as data attributes; shows and hides fields on the page; decides nothing the server doesn't re-check | 17 |
 
 **Data:**
 
@@ -181,12 +219,18 @@ Each has a test in §12.
 | Added-field values, block | WooCommerce's own order meta for additional fields, read through its helper | none | Same |
 | Labels as placed | one order meta row `_perfcf_labels`: an array of field key to label | none | Same |
 | Keep data on uninstall | option `perfcf_keep_data` | off | Yes |
+| Rules (**v0.2**) | inside each field's definition in `perfcf_fields`: optional keys `condition` (field key, test, value) and `cart` (product ids, category ids). A definition without them has no rule, so no migration and no new row; uninstall is unchanged | none | Yes, with the option |
+| Radio and textarea values (**v0.2**) | the same order meta as any added value | none | Same |
 
 No custom tables, no transients, no cron.
 
 **Hooks and REST:** no REST routes of ours. WooCommerce hooks to verify against the current release (§15 item 1): `woocommerce_checkout_fields`, `woocommerce_after_checkout_validation`, `woocommerce_checkout_create_order`, `woocommerce_register_additional_checkout_field`, `woocommerce_init`, `woocommerce_get_country_locale`, and the options `woocommerce_checkout_phone_field`, `woocommerce_checkout_company_field`, `woocommerce_checkout_address_2_field` (value `required`, `optional` or `hidden`; a filter on `default_option_<name>` is what applies when the row is absent, §15 item 1). The other hook names in this line are not checked by §15 item 1. Read from WooCommerce's documentation of 2026-12-25: the block API supports field types `text`, `select`, `checkbox` and `date`; locations `contact`, `address` (shipping and billing both) and `order`; a field can't be in two locations.
 
 For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_order_values`, `perfcf_protected_fields` (can add, never remove), `perfcf_field_args` (the array passed to WooCommerce before registration).
+
+**v0.2 additions.** Types `textarea` and `radio` are classic types; for the block API (types `text`, `select`, `checkbox`, `date` only) `Blocks\Register` maps radio to `select` and textarea to `text`. A field with a condition or cart rule is registered on the block checkout as optional (rules are classic-only). Filter `perfcf_field_applies` ( bool, field, values ) lets a developer change whether a field applies; it can only hide, never make a protected field absent. Admin: the add and edit form gets the "Show this field" section (F12, F13) and two types; no new tab and no new screen.
+
+**States (v0.2).** *Empty:* no other field to depend on reads "Add another field first"; a search with no products reads "No products found". *Error:* each refused save names the field and the fix (F12 to F14 lines). *Permission:* the same as the screen, `manage_woocommerce` and a nonce; a shopper never reaches rule data other than the attributes printed on the page, which hold only field keys, tests and option values the form already shows.
 
 **Admin UI:** one submenu, WooCommerce → Checkout fields. Two tabs: "Added fields" (list, add, edit, delete) and "Core fields" (classic: remove, require, relabel, reorder; block: the three changeable ones, the rest shown as not changeable). Empty state: "No added fields yet" with the add button. Errors name the field and the fix. No notice outside this screen.
 
@@ -206,6 +250,10 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | `src/Privacy` | F9 | administrator |
 | `src/Health` | F10 | administrator |
 | `src/Lifecycle` | F11, §14 | administrator |
+| `src/Fields/Rules` (**v0.2**) | F12, F13 | guest, customer |
+| `src/Classic/Conditions` (**v0.2**) | F12, F13 | guest, customer |
+| `src/Admin/Screen` and `src/Fields/Definition` (**v0.2** form section and types) | F12, F13, F14 | administrator, shop_manager |
+| `src/Classic/AddedFields`, `src/Classic/Save`, `src/Blocks/Register`, `src/Orders/Display` (**v0.2** types and rules) | F12, F13, F14 | guest, customer, shop_manager |
 
 ## 10. Performance budget
 
@@ -217,6 +265,9 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | The request where an order is placed (classic and Store API) | One extra query per added field that has a value, plus one for the labels (saving values with the order's own save; WooCommerce writes each meta row with its own query), ≤ 20 ms on the large fixture | a test on that request |
 | Our admin screen | ≤ 25 queries (the Diagnostics block at its foot reads the theme, the checkout page and the core-field settings); opens in ≤ 500 ms on a store with 30 fields | measured at release |
 | Background work | none; uninstall deletion runs in batches of 500 orders, 20 s per batch | QUALITY.md large fixture |
+| Classic checkout with at least one condition (**v0.2**) | +0 queries; one script of ≤ 2 KB (gzip) and no stylesheet, enqueued only on the checkout and only when a condition exists; none otherwise | byte count in the budget test |
+| Classic checkout with a cart rule (**v0.2**) | ≤ 1 extra query per distinct cart product, only when a category rule exists and the terms are not cached; none without a cart rule | budget test with a 10-line cart |
+| Order placed with rules (**v0.2**) | the same extra queries as the row above, ≤ 20 ms more on the large fixture | a test on that request |
 
 ## 11. Compatibility
 
@@ -243,8 +294,15 @@ For developers: function `perfcf_get_order_values( $order )`; filters `perfcf_or
 | F9 | PHPUnit: exporter and eraser | Values in the export; removed after erase; other order data intact |
 | §10 | budget tests | Query and byte counts as stated |
 | §14, F11 | leftover scan after uninstall; upgrade suite | No row of ours remains; values survive upgrade |
+| F12 (**v0.2**) | unit: `Fields\Rules` (every test, deleted source, chained, self); PHPUnit: `Classic\Save` with a posted value for a hidden field; e2e: pick "Business" and see the field appear | Rule decided as written; hidden value not stored and no required error; field appears without reload; a form with a condition and a block checkout shows the field optional |
+| F13 (**v0.2**) | unit: `Fields\Rules` with cart ids (product, category, deleted, 21 items, and with a condition); PHPUnit: cart changed between load and order | Applies or not as written; the server reads the cart at the order |
+| F14 (**v0.2**) | unit: `Definition` (radio without options, textarea over 1,000 characters); PHPUnit: `Classic\Save`, `Blocks\Register` mapping, `Privacy` export and erase; e2e: both types on both checkouts | Each as written; escaped with line breaks kept |
+| §6 items 1, 3, 5, 6 with v0.2 | e2e and unit: a rule on a field next to protected fields; no notice from the new form; an order never blocked by a hidden required field; a value with `<b>` in a textarea | Protected fields unaffected by any rule; no notice; escaped |
+| §10 (**v0.2**) | budget tests for the three new rows | Counts as stated |
 
 Edge cases to test: no fields defined; 30 fields; a guest and a logged-in customer; a virtual-only cart; a store with only the block checkout and one with only the classic one; two shipping packages; a select option with HTML; Unicode labels (Arabic, Japanese); a value of 10,000 characters (refused above 1,000); a field deleted after orders exist; multisite; WooCommerce deactivated (our code stays inert, the screen is absent).
+
+**v0.2 edge cases:** a condition on a checkbox; a condition whose option was later edited out of the select; a hidden required field when JavaScript is off or fails (the server still applies the rule, so the order is never blocked by a field the shopper could not see); a cart with a variation of a product in the rule (the parent counts: to be proven by a test, §15 item 7); a radio option with HTML; a textarea of Arabic text with line breaks; a field with a condition and a cart rule; a guest and a logged-in customer; a one-page-checkout plugin that re-renders the form.
 
 ## 13. Privacy, security and outside connections
 
@@ -280,6 +338,13 @@ Edge cases to test: no fields defined; 30 fields; a guest and a logged-in custom
 3. **Classic field priority.** Settled: priority 1000 on `woocommerce_checkout_fields` (`Classic\Filter::PRIORITY`), so it runs after other plugins' filters at the default 10; WooCommerce validates later, from the filtered array, so validation sees our result. `woocommerce_default_address_fields` and `woocommerce_get_country_locale` use the same priority, so WooCommerce's address script does not undo a change when the shopper picks a country. Test: `ClassicFilterTest::test_the_filter_runs_at_priority_1000`.
 4. **Removable core fields.** v0.1 protects the address fields (F2); whether stores that sell only digital goods need to remove billing address fields is for after v0.1 feedback.
 5. **Order screen on HPOS and legacy storage.** The order edit box must work on both; the developer confirms with the HPOS compatibility test.
+
+v0.2 questions (item 6 is skipped on purpose: §4 refers to an "item 6" that this list never had):
+
+7. **How the cart is read for variations and for rules at the order.** Not checked in WooCommerce's source: whether a variation counts as its parent product for a product rule and for categories, and which hook exposes the cart when an order is placed. Decision to take in the build: a variation counts as its parent; a test pins it.
+8. **Conditions on the block checkout.** Not checked: whether the block API (§15 item 1) can show or require a field depending on another or on the cart. v0.2 shows the field and does not require it there. If the API can, a later issue changes this.
+9. **Multi-select.** Needs a stored shape for a list and has no block type. Left out of v0.2; revisit with feedback.
+10. **How the required error is lifted on the classic checkout.** WooCommerce validates required fields from the filtered field array (item 3); whether the filter can read the posted values for the order request, or the error must be removed after validation, is settled by a failing test first.
 
 ## 16. Sources
 
