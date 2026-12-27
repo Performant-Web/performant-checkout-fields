@@ -18,6 +18,9 @@ Performant Checkout Fields for WooCommerce adds, removes, requires and reorders 
 * Values are stored as order meta and shown on the order screen, in order emails, on the thank-you page and in My Account → Orders.
 * Protected fields (the ones WooCommerce, payment gateways and tax calculation need) are locked.
 * No notice, banner or pop-up. None of the plugin's scripts or styles load outside the checkout, the order screen and its own settings screen. Nothing is sent anywhere.
+* Textarea and radio fields are available too; on the block checkout a radio is drawn as a select and a textarea as a one-line text field.
+* Classic checkout: show an added field only when another added field has a given value, or only when the cart holds chosen products or categories (up to 20). The server applies the rule too, so a hidden field is never required and its value is never stored.
+* Block checkout: such a field is always shown and never required.
 
 = Privacy =
 
@@ -38,6 +41,14 @@ WooCommerce, payment gateways and tax calculation need first name, last name, em
 = What happens to required fields with Apple Pay, Google Pay or PayPal express buttons? =
 
 Express buttons take the payment without showing the checkout form, so the fields you added are never asked for. When a field you added is required and an express payment method is active, the Added fields tab says: "Express payment buttons (Apple Pay, Google Pay, PayPal) don't show added fields. Required fields: <labels>. On the classic checkout those orders are placed with the fields empty and marked "Not collected"; on the block checkout WooCommerce refuses the payment, and the shopper has to use the checkout form." Optional fields change nothing for express buttons.
+
+= Can a field show only for some answers or some products? =
+
+Yes, on the classic checkout. Under "Show this field", choose "Only when…" and then either another added field with a test and a value, or products or categories the cart must hold (up to 20). Each field has one condition, with no chains: a field whose condition is another conditional field can't be the source of a condition. Both parts must hold when you use both. A variation counts as its product.
+
+= Why is my conditional field always shown on the block checkout? =
+
+WooCommerce's block checkout gets the field as optional, and in this version it is always shown. The classic checkout is the only place where the rule hides a field.
 
 = What do the Checkout fields messages in Site Health mean? =
 
@@ -63,6 +74,14 @@ On the Checkout fields screen, when you add or edit a field:
 * "Another plugin uses the key <key>." Pick another key; that name belongs to another plugin.
 * "You have <number> fields, the limit. Delete one to add another." Delete a field before adding one.
 * "WooCommerce, payment gateways or tax calculation need this field." That core field can't be removed or hidden; you can still change its label.
+* "Choose a field that is always shown" Pick a field that has no condition or cart rule of its own.
+* "Add another field first" Add another added field before you choose it as the condition.
+* "Its condition's field was deleted" The field is always shown until you pick a new condition; the list marks the row.
+* "Choose a field, or products or categories, or pick Always." Choose the field, the products or the categories, or pick Always.
+* "Other fields are shown only when this one has a value, so it must always be shown." Make this field Always before other fields depend on it.
+* "Choose at least one product or category." Choose one, or pick another way to show the field.
+* "You can choose up to 20 products and categories. Remove one to add another." Remove one to add another.
+* "All products and categories of its rule were deleted, so it is always shown." Add a product or category, or pick Always.
 
 At checkout, when a shopper's answer is not accepted:
 
@@ -85,6 +104,8 @@ The `perfcf_protected_fields` filter receives the list of protected core field k
 
 The `perfcf_field_args` filter receives the array passed to `woocommerce_register_additional_checkout_field()` for each added field on the block checkout, and the stored definition as the second argument.
 
+The `perfcf_field_applies` filter receives whether an added field applies on the classic checkout (true or false), the field definition and the submitted values, and returns the decision. It can hide a field that would apply and never show one that doesn't, and it never touches a protected core field.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -94,6 +115,7 @@ The `perfcf_field_args` filter receives the array passed to `woocommerce_registe
 * Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
 * Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
 * Textarea values keep their line breaks in those HTML views, and stay escaped.
+* Added fields: textarea and radio types. On the block checkout a radio is drawn as a select and a textarea as a one-line text field.
 * Added fields: a "Show this field" section on the add and edit form: show a field only when another field has a value, or when the cart has chosen products or categories. On the block checkout the field is always shown and never required.
 * Classic checkout: a field with a cart rule is left out when the cart doesn't match, and a field whose condition or cart rule doesn't apply at the order is neither required nor stored (express payments don't mark it "Not collected"). A deleted product or category is removed from the rules.
 * Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded and shown as "Not collected" in the order screen's Checkout fields box.

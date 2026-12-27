@@ -37,6 +37,14 @@ class ReadmeTest extends WP_UnitTestCase {
 			array( '%s is too long. Use 1,000 characters or fewer.', '<label> is too long. Use 1,000 characters or fewer.' ),
 			array( '%s: choose one of the options.', '<label>: choose one of the options.' ),
 			array( '%s: enter a date as YYYY-MM-DD.', '<label>: enter a date as YYYY-MM-DD.' ),
+			array( 'Choose a field that is always shown', 'Choose a field that is always shown' ),
+			array( 'Add another field first', 'Add another field first' ),
+			array( "Its condition's field was deleted", "Its condition's field was deleted" ),
+			array( 'Choose at least one product or category.', 'Choose at least one product or category.' ),
+			array( 'You can choose up to %d products and categories. Remove one to add another.', 'You can choose up to 20 products and categories. Remove one to add another.' ),
+			array( 'Choose a field, or products or categories, or pick Always.', 'Choose a field, or products or categories, or pick Always.' ),
+			array( 'Other fields are shown only when this one has a value, so it must always be shown.', 'Other fields are shown only when this one has a value, so it must always be shown.' ),
+			array( 'All products and categories of its rule were deleted, so it is always shown.', 'All products and categories of its rule were deleted, so it is always shown.' ),
 		);
 	}
 
@@ -55,6 +63,7 @@ class ReadmeTest extends WP_UnitTestCase {
 	public function test_the_developer_filters_are_named_in_the_readme() {
 		$this->assertStringContainsString( 'perfcf_protected_fields', self::readme() );
 		$this->assertStringContainsString( 'perfcf_field_args', self::readme() );
+		$this->assertStringContainsString( 'perfcf_field_applies', self::readme() );
 	}
 
 	public function test_the_readme_no_longer_says_in_development_in_the_description() {
