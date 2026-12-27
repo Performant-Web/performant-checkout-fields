@@ -8,6 +8,7 @@
 namespace Performant\CheckoutFields\Tests;
 
 use Performant\CheckoutFields\Classic\Filter;
+use Performant\CheckoutFields\Fields\Definition;
 use Performant\CheckoutFields\Fields\Store;
 use WP_UnitTestCase;
 
@@ -162,6 +163,55 @@ class ClassicFilterTest extends WP_UnitTestCase {
 			),
 			$field['options']
 		);
+	}
+
+	public function test_a_radio_option_with_html_is_passed_as_its_plain_text() {
+		$definition = Definition::validate(
+			array(
+				'type'     => 'radio',
+				'location' => 'order',
+				'label'    => 'Contact by',
+				'options'  => "<b>x</b>\nPhone",
+			),
+			array(),
+			array()
+		);
+		$this->assertIsArray( $definition );
+		$this->store( array( 'fields' => array( $definition ) ) );
+
+		$stored = Store::fields();
+		$field  = $this->fields()['order']['perfcf_contact_by'];
+
+		$this->assertSame( array( 'x', 'Phone' ), $stored[0]['options'] );
+		$this->assertSame(
+			array(
+				'x'     => 'x',
+				'Phone' => 'Phone',
+			),
+			$field['options']
+		);
+	}
+
+	public function test_a_radio_has_no_placeholder_even_when_one_is_stored() {
+		$this->store(
+			array(
+				'fields' => array(
+					$this->added(
+						'contact_by',
+						'order',
+						'radio',
+						array(
+							'options'     => array( 'Email', 'Phone' ),
+							'placeholder' => 'Pick one',
+						)
+					),
+				),
+			)
+		);
+
+		$field = $this->fields()['order']['perfcf_contact_by'];
+
+		$this->assertArrayNotHasKey( 'placeholder', $field );
 	}
 
 	public function test_a_textarea_keeps_its_placeholder() {
