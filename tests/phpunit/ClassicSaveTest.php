@@ -31,6 +31,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	public function tear_down() {
 		$_POST = array();
 		if ( function_exists( 'WC' ) ) {
+			WC()->cart->empty_cart();
 			remove_all_filters( 'pre_option_' . CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION );
 			$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
 			$property->setAccessible( true );
@@ -249,6 +250,188 @@ class ClassicSaveTest extends WP_UnitTestCase {
 
 		fwrite( STDOUT, sprintf( "\nOrder with three added fields (%s): %+d queries, %+.1f ms\n", $hpos ? 'HPOS' : 'legacy', $with - $without, ( $with_time - $without_time ) * 1000 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 		$this->assertSame( 3 + 1, $with - $without );
+	}
+
+	public function test_a_field_whose_condition_does_not_hold_is_neither_required_nor_stored() {
+		$this->store( $this->tax_fields( 'customer_type' ) );
+
+		$private = $this->validate_codes(
+			array(
+				'perfcf_customer_type' => 'Private',
+				'perfcf_tax_id'        => '',
+			)
+		);
+		$order   = $this->place(
+			array(
+				'perfcf_customer_type' => 'Private',
+				'perfcf_tax_id'        => '123',
+			)
+		);
+
+		$this->assertNotContains( 'perfcf_tax_id_required', $private );
+		$this->assertFalse( $order->meta_exists( '_perfcf_tax_id' ) );
+		$this->assertArrayNotHasKey( 'tax_id', (array) $order->get_meta( '_perfcf_labels' ) );
+		$this->assertSame( 'Private', $order->get_meta( '_perfcf_customer_type' ) );
+	}
+
+	public function test_a_field_whose_condition_holds_keeps_woocommerces_required_error() {
+		$this->store( $this->tax_fields( 'customer_type' ) );
+
+		$codes = $this->validate_codes(
+			array(
+				'perfcf_customer_type' => 'Business',
+				'perfcf_tax_id'        => '',
+			)
+		);
+
+		$this->assertContains( 'perfcf_tax_id_required', $codes );
+	}
+
+	public function test_a_deleted_source_makes_the_field_behave_as_having_no_condition() {
+		$fields = $this->tax_fields( 'gone' );
+		$this->store( $fields );
+
+		$codes = $this->validate_codes( array( 'perfcf_tax_id' => '' ) );
+		$order = $this->place( array( 'perfcf_tax_id' => '123' ) );
+
+		$this->assertContains( 'perfcf_tax_id_required', $codes );
+		$this->assertSame( '123', $order->get_meta( '_perfcf_tax_id' ) );
+	}
+
+	public function test_a_field_with_a_cart_rule_and_a_condition_applies_only_when_both_hold() {
+		$product = $this->product();
+		$fields  = $this->tax_fields( 'customer_type' );
+
+		$fields[1]['cart'] = array(
+			'products'   => array( $product ),
+			'categories' => array(),
+		);
+		$this->store( $fields );
+		$business = array(
+			'perfcf_customer_type' => 'Business',
+			'perfcf_tax_id'        => '123',
+		);
+		$private  = array(
+			'perfcf_customer_type' => 'Private',
+			'perfcf_tax_id'        => '123',
+		);
+
+		$no_product = $this->place( $business );
+		WC()->cart->add_to_cart( $product );
+		$both        = $this->place( $business );
+		$no_business = $this->place( $private );
+
+		$this->assertFalse( $no_product->meta_exists( '_perfcf_tax_id' ) );
+		$this->assertSame( '123', $both->get_meta( '_perfcf_tax_id' ) );
+		$this->assertFalse( $no_business->meta_exists( '_perfcf_tax_id' ) );
+	}
+
+	/**
+	 * SPEC §10 "Order placed with rules": prints the extra queries and time; the queries stay within one per value,
+	 * one for the labels and the cart read's 10.
+	 */
+	public function test_order_with_a_category_rule_stays_within_the_budget() {
+		global $wpdb;
+		$gifts = (int) self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_cat',
+				'name'     => 'Gifts',
+			)
+		);
+		WC()->cart->add_to_cart( $this->product( array( $gifts ) ) );
+		$fields = array(
+			$this->field(
+				'gift_message',
+				'order',
+				'text',
+				array(
+					'cart' => array(
+						'products'   => array(),
+						'categories' => array( $gifts ),
+					),
+				)
+			),
+		);
+		$data   = array( 'perfcf_gift_message' => 'Happy birthday' );
+		$this->place( $data );
+		add_filter(
+			'pre_wp_unique_post_slug',
+			static function ( $override, $slug ) {
+				return $slug;
+			},
+			10,
+			2
+		);
+
+		$this->store( array() );
+		$before  = $wpdb->num_queries;
+		$started = microtime( true );
+		$this->place( $data );
+		$without      = $wpdb->num_queries - $before;
+		$without_time = microtime( true ) - $started;
+
+		$this->store( $fields );
+		wp_cache_flush();
+		$before  = $wpdb->num_queries;
+		$started = microtime( true );
+		$order   = $this->place( $data );
+		$with    = $wpdb->num_queries - $before;
+		$time    = microtime( true ) - $started;
+
+		fwrite( STDOUT, sprintf( "\nOrder placed with a category rule: %+d queries, %+.1f ms\n", $with - $without, ( $time - $without_time ) * 1000 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		$this->assertSame( 'Happy birthday', $order->get_meta( '_perfcf_gift_message' ) );
+		$this->assertLessThanOrEqual( 1 + 1 + 10, $with - $without );
+	}
+
+	/**
+	 * "Customer type" and "Tax ID", required and shown only when the type is "Business".
+	 *
+	 * @param string $source The key the condition reads.
+	 * @return array<int, array<mixed>>
+	 */
+	private function tax_fields( $source ) {
+		return array(
+			$this->field( 'customer_type', 'order', 'select', array( 'options' => array( 'Private', 'Business' ) ) ),
+			$this->field(
+				'tax_id',
+				'order',
+				'text',
+				array(
+					'label'     => 'Tax ID',
+					'required'  => true,
+					'condition' => array(
+						'field' => $source,
+						'test'  => 'is',
+						'value' => 'Business',
+					),
+				)
+			),
+		);
+	}
+
+	private function product( array $categories = array() ) {
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Rule product' );
+		$product->set_regular_price( '5' );
+		$product->set_category_ids( $categories );
+		return $product->save();
+	}
+
+	/**
+	 * The error codes WooCommerce's checkout validation, with our hooks, leaves on a posted form.
+	 *
+	 * @param array<string, mixed> $post The posted form.
+	 * @return string[]
+	 */
+	private function validate_codes( array $post ) {
+		$_POST    = $post;
+		$checkout = WC()->checkout();
+		$data     = $checkout->get_posted_data();
+		$errors   = new WP_Error();
+		$method   = new \ReflectionMethod( $checkout, 'validate_checkout' );
+		$method->setAccessible( true );
+		$method->invokeArgs( $checkout, array( &$data, &$errors ) );
+		return $errors->get_error_codes();
 	}
 
 	/**
