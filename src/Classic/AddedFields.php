@@ -14,7 +14,7 @@ namespace Performant\CheckoutFields\Classic;
  */
 final class AddedFields {
 
-	const TYPES = array( 'text', 'select', 'checkbox', 'date' );
+	const TYPES = array( 'text', 'select', 'checkbox', 'date', 'textarea', 'radio' );
 
 	/**
 	 * The sections with the added fields in them, in creation order within each location.
@@ -50,7 +50,8 @@ final class AddedFields {
 
 	/**
 	 * The `woocommerce_form_field()` arguments for one definition. A select starts with an empty option, so nothing is
-	 * preselected; its options are keyed by their text.
+	 * preselected. A radio has no empty option (it would show a blank button) and no placeholder. Options are keyed
+	 * by their text.
 	 *
 	 * @param array<mixed> $field Stored definition.
 	 * @return array<string, mixed>
@@ -64,19 +65,32 @@ final class AddedFields {
 			'required' => ! empty( $field['required'] ),
 			'class'    => array( 'form-row-wide' ),
 		);
-		if ( 'checkbox' !== $type ) {
+		if ( ! in_array( $type, array( 'checkbox', 'radio' ), true ) ) {
 			$args['placeholder'] = $placeholder;
 		}
 		if ( 'select' === $type ) {
 			$empty           = '' !== $placeholder ? $placeholder : __( 'Choose an option', 'performant-checkout-fields-for-woocommerce' );
-			$args['options'] = array( '' => $empty );
-			foreach ( isset( $field['options'] ) && is_array( $field['options'] ) ? $field['options'] : array() as $option ) {
-				if ( is_scalar( $option ) && '' !== (string) $option ) {
-					$args['options'][ (string) $option ] = (string) $option;
-				}
-			}
+			$args['options'] = array( '' => $empty ) + self::option_list( $field );
+		} elseif ( 'radio' === $type ) {
+			$args['options'] = self::option_list( $field );
 		}
 		return $args;
+	}
+
+	/**
+	 * The stored options as `text => text`, without empty ones.
+	 *
+	 * @param array<mixed> $field Stored definition.
+	 * @return array<string, string>
+	 */
+	private static function option_list( array $field ) {
+		$list = array();
+		foreach ( isset( $field['options'] ) && is_array( $field['options'] ) ? $field['options'] : array() as $option ) {
+			if ( is_scalar( $option ) && '' !== (string) $option ) {
+				$list[ (string) $option ] = (string) $option;
+			}
+		}
+		return $list;
 	}
 
 	/**

@@ -146,6 +146,30 @@ class ClassicFilterTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_radio_has_its_options_keyed_by_text_and_no_empty_option() {
+		$this->store( array( 'fields' => array( $this->added( 'contact_by', 'order', 'radio', array( 'options' => array( 'Email', 'Phone' ) ) ) ) ) );
+
+		$field = $this->fields()['order']['perfcf_contact_by'];
+
+		$this->assertSame( 'radio', $field['type'] );
+		$this->assertSame(
+			array(
+				'Email' => 'Email',
+				'Phone' => 'Phone',
+			),
+			$field['options']
+		);
+	}
+
+	public function test_a_textarea_keeps_its_placeholder() {
+		$this->store( array( 'fields' => array( $this->added( 'delivery_note', 'order', 'textarea', array( 'placeholder' => 'Gate code or safe place' ) ) ) ) );
+
+		$field = $this->fields()['order']['perfcf_delivery_note'];
+
+		$this->assertSame( 'textarea', $field['type'] );
+		$this->assertSame( 'Gate code or safe place', $field['placeholder'] );
+	}
+
 	public function test_hidden_company_is_removed_and_required_phone_is_required() {
 		$this->store(
 			array(

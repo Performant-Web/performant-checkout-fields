@@ -80,7 +80,37 @@ class ClassicSaveTest extends WP_UnitTestCase {
 			'select value not among its options' => array( $this->field( 'colour', 'order', 'select', array( 'options' => array( 'Red', 'Blue' ) ) ), 'Green', 'Colour: choose one of the options.' ),
 			'unchecked required checkbox'        => array( $this->field( 'agree', 'order', 'checkbox', array( 'required' => true ) ), '', 'Agree is a required field.' ),
 			'1,001-character text value'         => array( $this->field( 'note', 'contact' ), str_repeat( 'a', 1001 ), 'Note is too long. Use 1,000 characters or fewer.' ),
+			'radio value not among its options'  => array( $this->field( 'contact_by', 'order', 'radio', array( 'options' => array( 'Email', 'Phone' ) ) ), 'Fax', 'Contact by: choose one of the options.' ),
+			'1,001-character textarea value'     => array( $this->field( 'delivery_note', 'order', 'textarea' ), str_repeat( 'a', 1001 ), 'Delivery note is too long. Use 1,000 characters or fewer.' ),
 		);
+	}
+
+	public function test_textarea_is_stored_with_its_line_breaks_and_without_tags() {
+		$this->store( array( $this->field( 'delivery_note', 'order', 'textarea' ) ) );
+
+		$order = $this->place( array( 'perfcf_delivery_note' => "مرحبا\nسطر ثان <b>x</b>" ) );
+
+		$this->assertSame( "مرحبا\nسطر ثان x", $order->get_meta( '_perfcf_delivery_note' ) );
+	}
+
+	public function test_required_radio_posted_empty_has_one_error() {
+		$this->store(
+			array(
+				$this->field(
+					'contact_by',
+					'order',
+					'radio',
+					array(
+						'required' => true,
+						'options'  => array( 'Email', 'Phone' ),
+					)
+				),
+			)
+		);
+
+		$messages = $this->validate( array( 'perfcf_contact_by' => '' ) );
+
+		$this->assertSame( 1, count( array_keys( $messages, 'Contact by is a required field.', true ) ), implode( ' | ', $messages ) );
 	}
 
 	public function test_valid_values_add_no_error() {
