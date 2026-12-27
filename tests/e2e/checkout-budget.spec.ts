@@ -1,3 +1,4 @@
+import { gzipSync } from 'zlib';
 import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { perfHarness, perfSamples, testsCli, wpCli } from './utils/debug-log';
@@ -16,6 +17,7 @@ const FIELDS = {
 		{ key: 'budget_po', type: 'text', label: 'Budget PO', location: 'order', required: false, placeholder: '', options: [] },
 		{ key: 'budget_dock', type: 'select', label: 'Budget dock', location: 'address', required: false, placeholder: '', options: [ 'North', 'South' ] },
 		{ key: 'budget_news', type: 'checkbox', label: 'Budget news', location: 'contact', required: false, placeholder: '', options: [] },
+		{ key: 'budget_tax', type: 'text', label: 'Budget tax', location: 'order', required: false, placeholder: '', options: [], condition: { field: 'budget_news', test: 'checked', value: '' } },
 	],
 };
 // Guests see a "coming soon" page instead of the shop while this is "yes".
@@ -161,7 +163,13 @@ test.describe( 'Checkout page budgets', () => {
 			}
 			assets.push( ...assetUrls( html ).filter( ( url ) => url.includes( OUR_PATH ) ).map( ( url ) => `${ name }: ${ url }` ) );
 		}
-		expect( assets, 'none of our scripts or styles on either checkout (SPEC §6 item 2, §10)' ).toEqual( [] );
+		// A condition is stored: the classic checkout loads exactly conditions.js (≤ 2 KB gzip) and no stylesheet of ours;
+		// the block checkout loads none of ours (SPEC §10 v0.2, §6 item 2).
+		expect( assets.filter( ( asset ) => asset.startsWith( 'block' ) ), 'none of ours on the block checkout' ).toEqual( [] );
+		expect( assets, 'one script of ours on the classic checkout' ).toHaveLength( 1 );
+		expect( assets[ 0 ] ).toMatch( /^classic: .*assets\/js\/conditions\.js/ );
+		const script = await shopper.get( assets[ 0 ].replace( /^classic: /, '' ) );
+		expect( gzipSync( await script.body() ).length, 'conditions.js gzip size' ).toBeLessThanOrEqual( 2048 );
 
 		const paths = pages.map( ( page ) => page.path );
 		const { off, on } = await compare( requestUtils, shopper, paths );
