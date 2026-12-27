@@ -68,6 +68,28 @@ class OrderDisplayTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<b>', $html );
 	}
 
+	public function test_textarea_line_breaks_are_kept_and_still_escaped_in_html() {
+		$order = $this->order( 'Note', "line one\n<b>two</b>" );
+		ob_start();
+		Display::render_meta_box( $order );
+		Display::email( $order, false, false );
+		Display::order_details( $order );
+		$html = ob_get_clean();
+
+		$this->assertSame( 3, substr_count( $html, "line one<br />\n&lt;b&gt;two&lt;/b&gt;" ), 'Order box, HTML email and order details each keep the break.' );
+		$this->assertStringNotContainsString( '<b>', $html );
+	}
+
+	public function test_textarea_line_breaks_stay_plain_text_in_plain_text_email() {
+		$order = $this->order( 'Note', "line one\n<b>two</b>" );
+		ob_start();
+		Display::email( $order, false, true );
+		$text = ob_get_clean();
+
+		$this->assertStringContainsString( "Note: line one\ntwo", $text );
+		$this->assertStringNotContainsString( '<br', $text );
+	}
+
 	public function test_plain_text_email_has_label_and_value_without_tags() {
 		$order = $this->order( 'PO number', '12' );
 		ob_start();

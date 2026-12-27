@@ -145,6 +145,53 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertSame( 'Z-9', perfcf_get_order_values( $other->get_id() )[0]['value'] );
 	}
 
+	public function test_radio_and_textarea_values_are_exported_and_erased_with_the_rest_of_the_order() {
+		$order = $this->order(
+			self::EMAIL,
+			array(
+				'_perfcf_size'         => 'Large',
+				'_perfcf_note'         => "line one\nline two",
+				'_perfcf_other_plugin' => 'keep',
+			),
+			array(
+				'size' => 'Size',
+				'note' => 'Note',
+			)
+		);
+
+		$fields = Privacy::export( self::EMAIL, 1 )['data'][0]['data'];
+		$this->assertContains(
+			array(
+				'name'  => 'Size',
+				'value' => 'Large',
+			),
+			$fields
+		);
+		$this->assertContains(
+			array(
+				'name'  => 'Note',
+				'value' => "line one\nline two",
+			),
+			$fields
+		);
+
+		$this->assertTrue( Privacy::erase( self::EMAIL, 1 )['items_removed'] );
+
+		$order = wc_get_order( $order->get_id() );
+		$this->assertSame( array(), perfcf_get_order_values( $order ) );
+		$this->assertSame( '', $order->get_meta( '_perfcf_size' ) );
+		$this->assertSame( '', $order->get_meta( '_perfcf_note' ) );
+		$this->assertSame( 'keep', $order->get_meta( '_perfcf_other_plugin' ) );
+		$this->assertSame( self::EMAIL, $order->get_billing_email() );
+		$this->assertSame(
+			array(
+				'size' => 'Size',
+				'note' => 'Note',
+			),
+			$order->get_meta( '_perfcf_labels' )
+		);
+	}
+
 	public function test_erase_removes_block_checkout_meta_and_reports_nothing_when_nothing_to_remove() {
 		$order = $this->order(
 			self::EMAIL,

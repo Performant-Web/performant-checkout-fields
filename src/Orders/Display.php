@@ -74,7 +74,7 @@ final class Display {
 		}
 		echo '<dl>';
 		foreach ( $values as $item ) {
-			echo '<dt><strong>' . esc_html( $item['label'] ) . '</strong></dt><dd>' . esc_html( $item['value'] ) . '</dd>';
+			echo '<dt><strong>' . esc_html( $item['label'] ) . '</strong></dt><dd>' . nl2br( esc_html( $item['value'] ) ) . '</dd>';
 		}
 		echo '</dl>';
 	}
@@ -123,7 +123,7 @@ final class Display {
 	private static function list_html( array $values, string $tag ): void {
 		echo '<section class="perfcf-order-values"><' . esc_attr( $tag ) . '>' . esc_html__( 'Checkout fields', 'performant-checkout-fields-for-woocommerce' ) . '</' . esc_attr( $tag ) . '><ul>';
 		foreach ( $values as $item ) {
-			echo '<li><strong>' . esc_html( $item['label'] ) . ':</strong> ' . esc_html( $item['value'] ) . '</li>';
+			echo '<li><strong>' . esc_html( $item['label'] ) . ':</strong> ' . nl2br( esc_html( $item['value'] ) ) . '</li>';
 		}
 		echo '</ul></section>';
 	}
