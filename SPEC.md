@@ -175,7 +175,7 @@ Each has a test in §12.
 13. **F13. Show a field only for certain products or categories (v0.2).** The same section offers "Only when the cart has…" with product search or a category list (stored as ids, up to 20).
    - [ ] Given "Gift message" shown only for category "Gifts", when the cart holds a product in "Gifts", then the classic checkout shows it, and when it does not, then it is absent and a required flag does not apply.
    - [ ] Given the cart changes between the page load and the order (another tab), when the order is placed, then the server reads the cart at that moment: a posted value for a field whose rule no longer matches is not stored, and one that now matches and is required is refused with the normal required error.
-   - [ ] Given a product or category that was deleted, then the rule counts it as not in the cart; if every item of the rule is gone, the field is shown always and the row says so.
+   - [ ] Given a product or category that was deleted, then the rule counts it as not in the cart; if every item of the rule is gone, the field is shown always and the row says so. (When a product is deleted for good, or a category deleted, its id is removed from the stored rules then, so checkout never checks whether an id still exists: SPEC §10. Provisional, #83.)
    - [ ] Given more than 20 items, when saved, then the screen says the limit is reached. Given the block checkout, then the same as F12: shown, not required, and the form says so.
    - [ ] Given a cart condition and a field condition on the same field, then both must hold (and).
 14. **F14. Textarea and radio fields (v0.2).** Add field offers two more types.

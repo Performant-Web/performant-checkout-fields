@@ -92,6 +92,22 @@ class ExpressGuardTest extends WP_UnitTestCase {
 		$this->assertContains( 'PO number is a required field.', $messages );
 	}
 
+	public function test_express_request_without_a_conditioned_field_that_does_not_apply_marks_nothing() {
+		$tax_id              = $this->field( 'tax_id', true );
+		$tax_id['condition'] = array(
+			'field' => 'customer_type',
+			'test'  => 'is',
+			'value' => 'Business',
+		);
+		$this->store( array( $this->field( 'customer_type', false ), $tax_id ) );
+
+		list( $data, $messages ) = $this->validate( $this->post( Guard::TEST_GATEWAY ) );
+		$order                   = $this->place( $data );
+
+		$this->assertSame( array(), $messages );
+		$this->assertFalse( $order->meta_exists( Guard::NOT_COLLECTED ) );
+	}
+
 	public function test_only_optional_fields_leave_the_order_as_without_the_guard() {
 		$this->store( array( $this->field( 'gift_note', false ) ) );
 		$post = $this->post( Guard::TEST_GATEWAY );

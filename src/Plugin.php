@@ -63,6 +63,8 @@ final class Plugin {
 		Express\Guard::unregister();
 		Orders\Display::unregister();
 		Privacy::unregister();
+		remove_action( 'deleted_post', array( self::class, 'product_deleted' ), 10 );
+		remove_action( 'delete_product_cat', array( self::class, 'category_deleted' ), 10 );
 		Health\SiteHealthTest::unregister();
 		Health\Diagnostics::unregister();
 		remove_action( 'admin_enqueue_scripts', array( Admin\Screen::class, 'enqueue' ) );
@@ -83,6 +85,29 @@ final class Plugin {
 		Express\Guard::register();
 		Orders\Display::register();
 		Privacy::register();
+		add_action( 'deleted_post', array( self::class, 'product_deleted' ), 10, 2 );
+		add_action( 'delete_product_cat', array( self::class, 'category_deleted' ), 10, 1 );
+	}
+
+	/**
+	 * A product deleted for good leaves every cart rule (SPEC F13). Other post types are ignored before any read.
+	 *
+	 * @param mixed $post_id The deleted post's id.
+	 * @param mixed $post    The deleted post.
+	 */
+	public static function product_deleted( $post_id, $post = null ): void {
+		if ( $post instanceof \WP_Post && 'product' === $post->post_type ) {
+			Fields\Store::forget_cart_id( 'products', (int) $post_id );
+		}
+	}
+
+	/**
+	 * A product category deleted leaves every cart rule (SPEC F13).
+	 *
+	 * @param mixed $term_id The deleted term's id.
+	 */
+	public static function category_deleted( $term_id ): void {
+		Fields\Store::forget_cart_id( 'categories', (int) $term_id );
 	}
 
 	/**

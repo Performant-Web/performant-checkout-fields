@@ -30,6 +30,9 @@ class ClassicFilterTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		if ( function_exists( 'WC' ) && null !== WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
 		delete_option( Store::OPTION );
 		Store::flush();
 		$this->forget_wc_caches();
@@ -303,5 +306,158 @@ class ClassicFilterTest extends WP_UnitTestCase {
 		$with = $wpdb->num_queries - $before;
 
 		$this->assertSame( $without, $with );
+	}
+
+	public function test_a_category_rule_field_is_present_only_when_the_cart_holds_a_product_in_the_category() {
+		$gifts = $this->category( 'Gifts' );
+		$this->store( array( 'fields' => array( $this->added( 'gift_message', 'order', 'text', array( 'cart' => $this->rule( array(), array( $gifts ) ) ) ) ) ) );
+
+		$this->assertArrayNotHasKey( 'perfcf_gift_message', $this->fields()['order'], 'Empty cart.' );
+
+		$this->cart_add( $this->product( array() ) );
+		$this->assertArrayNotHasKey( 'perfcf_gift_message', $this->fields()['order'], 'A product in no category.' );
+
+		$this->cart_add( $this->product( array( $gifts ) ) );
+		$this->assertArrayHasKey( 'perfcf_gift_message', $this->fields()['order'], 'The cart changed: read again.' );
+
+		WC()->cart->empty_cart();
+		$this->assertArrayNotHasKey( 'perfcf_gift_message', $this->fields()['order'], 'Emptied again.' );
+	}
+
+	public function test_a_variation_counts_as_its_parent_product() {
+		$gifts = $this->category( 'Gifts' );
+		$this->store( array( 'fields' => array( $this->added( 'gift_message', 'order', 'text', array( 'cart' => $this->rule( array(), array( $gifts ) ) ) ) ) ) );
+
+		$attribute = new \WC_Product_Attribute();
+		$attribute->set_name( 'Size' );
+		$attribute->set_options( array( 'S', 'M' ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$parent = new \WC_Product_Variable();
+		$parent->set_name( 'Gift shirt' );
+		$parent->set_attributes( array( $attribute ) );
+		$parent->set_category_ids( array( $gifts ) );
+		$parent_id = $parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent_id );
+		$variation->set_attributes( array( 'size' => 'S' ) );
+		$variation->set_regular_price( '10' );
+		$variation->set_status( 'publish' );
+		$variation_id = $variation->save();
+		\WC_Product_Variable::sync( $parent_id );
+		$this->assertNotFalse( WC()->cart->add_to_cart( $parent_id, 1, $variation_id, array( 'attribute_size' => 'S' ) ) );
+
+		$this->assertArrayHasKey( 'perfcf_gift_message', $this->fields()['order'] );
+	}
+
+	public function test_a_product_rule_leaves_protected_fields_and_condition_only_fields_alone() {
+		$this->store(
+			array(
+				'fields' => array(
+					$this->added( 'unit_code', 'address', 'text', array( 'cart' => $this->rule( array( 999999 ), array() ) ) ),
+					$this->added( 'customer_type', 'order' ),
+					$this->added(
+						'tax_id',
+						'order',
+						'text',
+						array(
+							'condition' => array(
+								'field' => 'customer_type',
+								'test'  => 'is',
+								'value' => 'Business',
+							),
+						)
+					),
+				),
+			)
+		);
+		$this->cart_add( $this->product( array() ) );
+
+		$fields = $this->fields();
+
+		$this->assertArrayNotHasKey( 'perfcf_unit_code', $fields['billing'] );
+		$this->assertArrayNotHasKey( 'perfcf_shipping_unit_code', $fields['shipping'] );
+		$this->assertTrue( $fields['billing']['billing_email']['required'] );
+		$this->assertTrue( $fields['billing']['billing_country']['required'] );
+		$this->assertArrayHasKey( 'perfcf_tax_id', $fields['order'] );
+	}
+
+	/**
+	 * SPEC §10: reading the cart for a category rule costs at most 10 queries for 10 products; nothing else costs any.
+	 *
+	 * @dataProvider budget_rules
+	 *
+	 * @param string $kind  `categories`, `products` or `none`.
+	 * @param int    $bound The most queries the filter may add.
+	 */
+	public function test_cart_rule_query_budget( $kind, $bound ) {
+		global $wpdb;
+		$gifts = $this->category( 'Gifts' );
+		$ids   = array();
+		for ( $i = 0; $i < 10; $i++ ) {
+			$ids[] = $this->product( array( $gifts ) );
+			$this->cart_add( end( $ids ) );
+		}
+		$extra = array();
+		if ( 'categories' === $kind ) {
+			$extra['cart'] = $this->rule( array(), array( $gifts ) );
+		} elseif ( 'products' === $kind ) {
+			$extra['cart'] = $this->rule( array( $ids[0] ), array() );
+		}
+		$this->store( array( 'fields' => array( $this->added( 'gift_message', 'order', 'text', $extra ) ) ) );
+		Store::fields(); // The option is read once per request whatever the rules; keep it out of the count.
+		WC()->cart->get_cart();
+		$empty = array(
+			'billing'  => array(),
+			'shipping' => array(),
+			'order'    => array(),
+		);
+
+		wp_cache_flush();
+		$before = $wpdb->num_queries;
+		$out    = Filter::checkout_fields( $empty );
+		$added  = $wpdb->num_queries - $before;
+
+		$this->assertArrayHasKey( 'perfcf_gift_message', $out['order'] );
+		$this->assertLessThanOrEqual( $bound, $added );
+	}
+
+	public static function budget_rules() {
+		return array(
+			'category rule' => array( 'categories', 10 ),
+			'product rule'  => array( 'products', 0 ),
+			'no rule'       => array( 'none', 0 ),
+		);
+	}
+
+	private function rule( array $products, array $categories ) {
+		return array(
+			'products'   => $products,
+			'categories' => $categories,
+		);
+	}
+
+	private function category( $name ) {
+		return (int) self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_cat',
+				'name'     => $name,
+			)
+		);
+	}
+
+	private function product( array $categories ) {
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Rule product' );
+		$product->set_regular_price( '5' );
+		$product->set_category_ids( $categories );
+		return $product->save();
+	}
+
+	private function cart_add( $product_id ) {
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		$this->assertNotFalse( WC()->cart->add_to_cart( $product_id ) );
 	}
 }

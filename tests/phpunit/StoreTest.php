@@ -131,4 +131,93 @@ class StoreTest extends WP_UnitTestCase {
 		Store::get();
 		$this->assertSame( $before, $wpdb->num_queries );
 	}
+
+	public function test_deleting_a_product_removes_its_id_from_every_rule_and_keeps_the_rest() {
+		$this->needs_woocommerce();
+		$seven = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$other = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$this->save_rules(
+			array(
+				'a' => array( array( $seven, $other ), array( 3 ) ),
+				'b' => array( array( $seven ), array( 3 ) ),
+				'c' => array( array( $seven ), array() ),
+			)
+		);
+
+		wp_delete_post( $seven, true );
+		$fields = Store::fields();
+
+		$this->assertSame( array( $other ), $fields[0]['cart']['products'] );
+		$this->assertSame( array( 3 ), $fields[0]['cart']['categories'] );
+		$this->assertSame( array(), $fields[1]['cart']['products'] );
+		$this->assertSame(
+			array(
+				'products'   => array(),
+				'categories' => array(),
+			),
+			$fields[2]['cart']
+		);
+		Store::flush();
+		$this->assertSame( $fields, Store::fields(), 'Saved, not only cached.' );
+	}
+
+	public function test_deleting_a_product_in_no_rule_writes_nothing() {
+		$this->needs_woocommerce();
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$this->save_rules( array( 'a' => array( array( $product + 1000 ), array() ) ) );
+		$stored = get_option( Store::OPTION );
+		$writes = 0;
+		add_filter(
+			'pre_update_option_' . Store::OPTION,
+			static function ( $value ) use ( &$writes ) {
+				++$writes;
+				return $value;
+			}
+		);
+
+		wp_delete_post( $product, true );
+
+		$this->assertSame( 0, $writes );
+		$this->assertSame( $stored, get_option( Store::OPTION ) );
+	}
+
+	public function test_deleting_a_category_removes_its_id_from_every_rule() {
+		$this->needs_woocommerce();
+		$gifts = (int) self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_cat',
+				'name'     => 'Gifts',
+			)
+		);
+		$this->save_rules( array( 'a' => array( array( 5 ), array( $gifts, 9 ) ) ) );
+
+		wp_delete_term( $gifts, 'product_cat' );
+
+		$this->assertSame( array( 9 ), Store::fields()[0]['cart']['categories'] );
+		$this->assertSame( array( 5 ), Store::fields()[0]['cart']['products'] );
+	}
+
+	/**
+	 * Saves one field per entry with the given cart rule.
+	 *
+	 * @param array<string, array{0: int[], 1: int[]}> $rules Product and category ids by field key.
+	 */
+	private function save_rules( array $rules ) {
+		$fields = array();
+		foreach ( $rules as $key => $ids ) {
+			$field         = $this->field( $key );
+			$field['cart'] = array(
+				'products'   => $ids[0],
+				'categories' => $ids[1],
+			);
+			$fields[]      = $field;
+		}
+		$this->assertTrue( Store::save( array( 'fields' => $fields ) ) );
+	}
+
+	private function needs_woocommerce() {
+		if ( ! function_exists( 'WC' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not loaded: the delete hooks are registered with the components.' );
+		}
+	}
 }

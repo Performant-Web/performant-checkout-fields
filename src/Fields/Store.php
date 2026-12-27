@@ -131,6 +131,48 @@ final class Store {
 	}
 
 	/**
+	 * Removes a deleted product's or category's id from every field's cart rule; writes the option only when an id
+	 * was there. A rule left with no ids keeps its `cart` key with two empty lists, which `Rules` reads as no rule
+	 * (SPEC F13: the field is then shown always), so checkout never checks whether an id still exists (SPEC §10).
+	 *
+	 * @param string $part `products` or `categories`.
+	 * @param int    $id   The deleted id.
+	 * @return void
+	 */
+	public static function forget_cart_id( $part, $id ) {
+		$data    = self::get();
+		$changed = false;
+		foreach ( $data['fields'] as $index => $field ) {
+			$ids = isset( $field['cart'][ $part ] ) && is_array( $field['cart'][ $part ] ) ? $field['cart'][ $part ] : array();
+			if ( ! in_array( (int) $id, array_map( 'intval', $ids ), true ) ) {
+				continue;
+			}
+			$cart          = is_array( $field['cart'] ) ? $field['cart'] : array();
+			$cart[ $part ] = array_values(
+				array_filter(
+					$ids,
+					static function ( $kept ) use ( $id ) {
+						return (int) $kept !== (int) $id;
+					}
+				)
+			);
+
+			$data['fields'][ $index ]['cart'] = array_merge(
+				array(
+					'products'   => array(),
+					'categories' => array(),
+				),
+				$cart
+			);
+
+			$changed = true;
+		}
+		if ( $changed ) {
+			self::save( $data );
+		}
+	}
+
+	/**
 	 * The version the stored option was written at, before normalising: null when there is no option, 0 when it
 	 * carries no version.
 	 *
