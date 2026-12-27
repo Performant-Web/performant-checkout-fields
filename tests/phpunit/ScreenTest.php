@@ -252,4 +252,158 @@ class ScreenTest extends WP_UnitTestCase {
 		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Screen::KEEP_DATA ) );
 		$this->assertContains( $autoload, array( 'no', 'off' ) );
 	}
+
+	private function save_post( array $extra ) {
+		return Screen::process(
+			array_merge(
+				array(
+					'perfcf_action' => 'save',
+					'type'          => 'text',
+					'label'         => 'Business name',
+					'location'      => 'order',
+				),
+				$extra
+			)
+		);
+	}
+
+	public function test_condition_is_stored() {
+		Store::save( array( 'fields' => array( $this->field( 'customer_type' ) ) ) );
+		Store::flush();
+		$this->nonce( 'perfcf_save_field' );
+		$result = $this->save_post(
+			array(
+				'show'         => 'when',
+				'condition_on' => '1',
+				'condition'    => array(
+					'field' => 'customer_type',
+					'test'  => 'is',
+					'value' => 'Business',
+				),
+			)
+		);
+		$this->assertArrayHasKey( 'redirect', $result );
+		Store::flush();
+		$this->assertSame( 'customer_type', Store::fields()[1]['condition']['field'] );
+		$this->assertSame( 'Business', Store::fields()[1]['condition']['value'] );
+	}
+
+	public function test_own_key_as_condition_is_refused_and_input_kept() {
+		Store::save( array( 'fields' => array( $this->field( 'biz' ), $this->field( 'other' ) ) ) );
+		Store::flush();
+		$this->nonce( 'perfcf_save_field' );
+		$result = $this->save_post(
+			array(
+				'original_key' => 'biz',
+				'key'          => 'biz',
+				'show'         => 'when',
+				'condition_on' => '1',
+				'condition'    => array(
+					'field' => 'biz',
+					'test'  => 'is',
+					'value' => 'Kept value',
+				),
+			)
+		);
+		$this->assertArrayNotHasKey( 'redirect', $result );
+		$this->assertStringContainsString( 'Choose a field that is always shown', $result['error'] );
+		$GLOBALS['perfcf_screen_state'] = $result;
+		$out                            = $this->render();
+		$this->assertStringContainsString( 'value="Kept value"', $out );
+		$this->assertStringContainsString( 'name="show" value="when"  checked=\'checked\'', $out );
+	}
+
+	public function test_rule_save_without_capability_or_nonce_stores_nothing() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->nonce( 'perfcf_save_field' );
+		try {
+			$this->save_post( array( 'show' => 'when' ) );
+			$this->fail( 'Expected a 403.' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( array(), Store::fields() );
+		}
+	}
+
+	public function test_form_with_one_field_says_add_another_field_first() {
+		Store::save( array( 'fields' => array( $this->field( 'only' ) ) ) );
+		Store::flush();
+		$_GET['action'] = 'edit';
+		$_GET['key']    = 'only';
+		$out            = $this->render();
+		$this->assertStringContainsString( 'Add another field first', $out );
+		$this->assertStringNotContainsString( 'name="condition[field]"', $out );
+		$this->assertStringContainsString( 'On the block checkout this field is always shown and never required', $out );
+	}
+
+	public function test_field_select_lists_only_fields_without_a_rule() {
+		$ruled              = $this->field( 'ruled' );
+		$ruled['condition'] = array(
+			'field' => 'plain',
+			'test'  => 'any',
+			'value' => '',
+		);
+		Store::save( array( 'fields' => array( $this->field( 'plain' ), $ruled ) ) );
+		Store::flush();
+		$_GET['action'] = 'add';
+		$out            = $this->render();
+		$this->assertStringContainsString( 'name="condition[field]"', $out );
+		$this->assertStringContainsString( '<option value="plain"', $out );
+		$this->assertStringNotContainsString( '<option value="ruled"', $out );
+		$this->assertStringContainsString( 'wc-product-search', $out );
+	}
+
+	public function test_list_notes_for_deleted_condition_field_and_emptied_cart_rule() {
+		$gone              = $this->field( 'gone' );
+		$gone['condition'] = array(
+			'field' => 'missing',
+			'test'  => 'any',
+			'value' => '',
+		);
+		$empty             = $this->field( 'empty' );
+		$empty['cart']     = array(
+			'products'   => array(),
+			'categories' => array(),
+		);
+		Store::save( array( 'fields' => array( $gone, $empty ) ) );
+		Store::flush();
+		$out = $this->render();
+		$this->assertStringContainsString( 'Its condition&#039;s field was deleted', $out );
+		$this->assertStringContainsString( 'All products and categories of its rule were deleted, so it is always shown.', $out );
+		Store::flush();
+		$this->assertSame( 'missing', Store::fields()[0]['condition']['field'] );
+	}
+
+	public function test_enhanced_select_is_enqueued_on_our_screen_only() {
+		wp_register_script( 'wc-enhanced-select', 'https://example.test/e.js', array(), '1', true );
+		wp_register_style( 'woocommerce_admin_styles', 'https://example.test/e.css', array(), '1' );
+		set_current_screen( 'dashboard' );
+		Screen::add_menu();
+		Screen::enqueue( 'edit.php' );
+		Screen::enqueue( 'index.php' );
+		$this->assertFalse( wp_script_is( 'wc-enhanced-select', 'enqueued' ) );
+		Screen::enqueue( Screen::hook() );
+		$this->assertTrue( wp_script_is( 'wc-enhanced-select', 'enqueued' ) );
+	}
+
+	public function test_thirty_fields_with_twenty_products_stay_within_the_query_budget() {
+		global $wpdb;
+		update_option( 'woocommerce_checkout_page_id', self::factory()->post->create( array( 'post_type' => 'page' ) ) );
+		$ids    = self::factory()->post->create_many( 20, array( 'post_type' => 'product' ) );
+		$fields = array();
+		for ( $i = 1; $i <= 30; $i++ ) {
+			$fields[] = $this->field( 'f' . $i );
+		}
+		$fields[0]['cart'] = array(
+			'products'   => $ids,
+			'categories' => array(),
+		);
+		Store::save( array( 'fields' => $fields ) );
+		Store::flush();
+		$_GET['action'] = 'edit';
+		$_GET['key']    = 'f1';
+		$before         = $wpdb->num_queries;
+		$out            = $this->render();
+		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
+		$this->assertStringContainsString( '<option value="' . $ids[0] . '"', $out );
+	}
 }

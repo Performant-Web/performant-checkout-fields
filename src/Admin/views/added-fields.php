@@ -16,13 +16,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template locals.
-$perfcf_fields    = $view['fields'];
-$perfcf_error     = $view['error'];
-$perfcf_message   = $view['message'];
-$perfcf_keep      = $view['keep'];
-$perfcf_form      = $view['form'];
-$perfcf_express   = Guard::warning();
-$perfcf_types     = array(
+$perfcf_fields      = $view['fields'];
+$perfcf_error       = $view['error'];
+$perfcf_message     = $view['message'];
+$perfcf_keep        = $view['keep'];
+$perfcf_form        = $view['form'];
+$perfcf_express     = Guard::warning();
+$perfcf_stored_keys = array_column( $perfcf_fields, 'key' );
+$perfcf_types       = array(
 	'text'     => __( 'Text', 'performant-checkout-fields-for-woocommerce' ),
 	'select'   => __( 'Select', 'performant-checkout-fields-for-woocommerce' ),
 	'checkbox' => __( 'Checkbox', 'performant-checkout-fields-for-woocommerce' ),
@@ -30,7 +31,7 @@ $perfcf_types     = array(
 	'textarea' => __( 'Textarea', 'performant-checkout-fields-for-woocommerce' ),
 	'radio'    => __( 'Radio', 'performant-checkout-fields-for-woocommerce' ),
 );
-$perfcf_locations = array(
+$perfcf_locations   = array(
 	'contact' => __( 'Contact', 'performant-checkout-fields-for-woocommerce' ),
 	'address' => __( 'Address', 'performant-checkout-fields-for-woocommerce' ),
 	'order'   => __( 'Order information', 'performant-checkout-fields-for-woocommerce' ),
@@ -123,6 +124,7 @@ $perfcf_locations = array(
 					<td><textarea id="perfcf-options" name="options" rows="5" class="large-text"><?php echo esc_textarea( $perfcf_options ); ?></textarea>
 					<p class="description"><?php esc_html_e( 'For select and radio fields. One per line.', 'performant-checkout-fields-for-woocommerce' ); ?></p></td>
 				</tr>
+				<?php require __DIR__ . '/rules-section.php'; ?>
 			</table>
 			<p class="submit">
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save field', 'performant-checkout-fields-for-woocommerce' ); ?></button>
@@ -165,7 +167,14 @@ $perfcf_locations = array(
 					);
 					?>
 					<tr>
-						<td><?php echo esc_html( (string) ( $perfcf_field['label'] ?? '' ) ); ?></td>
+						<td><?php echo esc_html( (string) ( $perfcf_field['label'] ?? '' ) ); ?>
+							<?php if ( isset( $perfcf_field['condition']['field'] ) && ! in_array( $perfcf_field['condition']['field'], $perfcf_stored_keys, true ) ) : ?>
+								<p class="description"><?php esc_html_e( "Its condition's field was deleted", 'performant-checkout-fields-for-woocommerce' ); ?></p>
+							<?php endif; ?>
+							<?php if ( isset( $perfcf_field['cart'] ) && empty( $perfcf_field['cart']['products'] ) && empty( $perfcf_field['cart']['categories'] ) ) : ?>
+								<p class="description"><?php esc_html_e( 'All products and categories of its rule were deleted, so it is always shown.', 'performant-checkout-fields-for-woocommerce' ); ?></p>
+							<?php endif; ?>
+						</td>
 						<td><code><?php echo esc_html( $perfcf_fkey ); ?></code></td>
 						<td><?php echo esc_html( $perfcf_types[ $perfcf_field['type'] ?? '' ] ?? '' ); ?></td>
 						<td><?php echo esc_html( $perfcf_locations[ $perfcf_field['location'] ?? '' ] ?? '' ); ?></td>
