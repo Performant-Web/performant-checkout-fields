@@ -156,6 +156,7 @@ final class Store {
 					}
 				)
 			);
+
 			$data['fields'][ $index ]['cart'] = array_merge(
 				array(
 					'products'   => array(),
