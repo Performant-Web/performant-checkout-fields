@@ -59,6 +59,7 @@ final class Plugin {
 		remove_action( 'admin_enqueue_scripts', array( Admin\Sorter::class, 'enqueue' ) );
 		Classic\Filter::unregister();
 		Classic\Save::unregister();
+		Classic\Conditions::unregister();
 		Blocks\Register::unregister();
 		Express\Guard::unregister();
 		Orders\Display::unregister();
@@ -81,6 +82,7 @@ final class Plugin {
 		Admin\Sorter::register();
 		Classic\Filter::register();
 		Classic\Save::register();
+		Classic\Conditions::register();
 		Blocks\Register::register();
 		Express\Guard::register();
 		Orders\Display::register();
