@@ -7,6 +7,7 @@
 
 namespace Performant\CheckoutFields\Express;
 
+use Performant\CheckoutFields\Classic\Save;
 use Performant\CheckoutFields\Fields\Definition;
 use Performant\CheckoutFields\Fields\Store;
 use WP_Error;
@@ -109,7 +110,7 @@ final class Guard {
 
 	/**
 	 * Keys of the required added fields an express request left out: the payment method is an enabled express
-	 * method and the field's key is absent from the request (SPEC §15 item 2). Empty for any other request.
+	 * method, the field applies, and its key is absent from the request (SPEC §15 item 2). Empty for any other request.
 	 *
 	 * @param mixed $data The posted checkout data.
 	 * @return array<int, string>
@@ -120,7 +121,9 @@ final class Guard {
 			return array();
 		}
 		$missing = array();
-		foreach ( array_keys( self::required() ) as $key ) {
+		// A field that doesn't apply would not have been shown: it isn't missing (SPEC F7, §6 item 5).
+		$required = array_diff( array_keys( self::required() ), Save::not_applying( $data ) );
+		foreach ( $required as $key ) {
 			// WooCommerce checked the nonce before validation; get_posted_data() can't tell absent from empty.
 			if ( ! array_key_exists( 'perfcf_' . $key, $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				$missing[] = $key;

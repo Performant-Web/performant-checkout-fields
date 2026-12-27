@@ -8,6 +8,7 @@
 namespace Performant\CheckoutFields\Classic;
 
 use Performant\CheckoutFields\Fields\ProtectedFields;
+use Performant\CheckoutFields\Fields\Rules;
 use Performant\CheckoutFields\Fields\Store;
 
 /**
@@ -64,13 +65,47 @@ final class Filter {
 				}
 			}
 		}
-		$fields = AddedFields::add( $fields, Store::fields() );
+		$fields = AddedFields::add( $fields, AddedFields::matching_cart( Store::fields(), self::cart() ) );
 		foreach ( Store::order() as $section => $keys ) {
 			if ( isset( $fields[ $section ] ) && is_array( $fields[ $section ] ) ) {
 				$fields[ $section ] = self::reorder( $fields[ $section ], $keys );
 			}
 		}
 		return $fields;
+	}
+
+	/**
+	 * The cart's product ids (a variation as its parent) and, only when a rule needs them, its category ids with
+	 * their ancestors (SPEC §15 item 7). Nothing is read when no field has a cart rule or there is no cart (admin,
+	 * REST, CLI): SPEC §10.
+	 *
+	 * @return array{products: int[], categories: int[]}
+	 */
+	public static function cart(): array {
+		$cart   = array(
+			'products'   => array(),
+			'categories' => array(),
+		);
+		$fields = Store::fields();
+		if ( ! Rules::any_cart_rule( $fields ) || ! function_exists( 'WC' ) || null === WC()->cart ) {
+			return $cart;
+		}
+		foreach ( WC()->cart->get_cart() as $item ) {
+			if ( isset( $item['product_id'] ) && (int) $item['product_id'] > 0 ) {
+				$cart['products'][] = (int) $item['product_id'];
+			}
+		}
+		$cart['products'] = array_values( array_unique( $cart['products'] ) );
+		if ( array() === $cart['products'] || ! Rules::needs_categories( $fields ) || ! function_exists( 'wc_get_product_cat_ids' ) ) {
+			return $cart;
+		}
+		// The posts and their terms in one query each when not cached, instead of one each per product.
+		_prime_post_caches( $cart['products'], true, false );
+		foreach ( $cart['products'] as $product_id ) {
+			$cart['categories'] = array_merge( $cart['categories'], array_map( 'intval', wc_get_product_cat_ids( $product_id ) ) );
+		}
+		$cart['categories'] = array_values( array_unique( $cart['categories'] ) );
+		return $cart;
 	}
 
 	/**

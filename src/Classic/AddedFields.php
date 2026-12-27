@@ -7,6 +7,8 @@
 
 namespace Performant\CheckoutFields\Classic;
 
+use Performant\CheckoutFields\Fields\Rules;
+
 /**
  * Part of `Classic\Filter` (SPEC §9 component 4): turns stored definitions into `woocommerce_form_field()` arguments
  * and puts them where shoppers see them (F1): `order` after the order notes, `contact` right after the billing email,
@@ -46,6 +48,29 @@ final class AddedFields {
 			}
 		}
 		return $fields;
+	}
+
+	/**
+	 * The definitions without those whose cart rule the cart doesn't match. A condition is left to the page's
+	 * script and to `Classic\Save`: the posted values aren't known when the list is built (F12, F13).
+	 *
+	 * @param array<mixed> $added Stored added-field definitions.
+	 * @param array<mixed> $cart  The cart's ids (`Filter::cart()`).
+	 * @return array<mixed>
+	 */
+	public static function matching_cart( array $added, array $cart ) {
+		$kept = array();
+		foreach ( $added as $field ) {
+			if ( is_array( $field ) && Rules::has_cart_rule( $field ) ) {
+				$rule_only = $field;
+				unset( $rule_only['condition'] );
+				if ( ! Rules::applies( $rule_only, array(), $cart, $added ) ) {
+					continue;
+				}
+			}
+			$kept[] = $field;
+		}
+		return $kept;
 	}
 
 	/**

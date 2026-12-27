@@ -64,6 +64,21 @@ final class Rules {
 	}
 
 	/**
+	 * Whether any field has a cart rule, so the caller reads the cart only then (SPEC §10).
+	 *
+	 * @param array<mixed> $fields The stored added fields.
+	 * @return bool
+	 */
+	public static function any_cart_rule( array $fields ) {
+		foreach ( $fields as $field ) {
+			if ( is_array( $field ) && self::has_cart_rule( $field ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether any field has a category rule, so the caller reads category ids only then.
 	 *
 	 * @param array<mixed> $fields The stored added fields.

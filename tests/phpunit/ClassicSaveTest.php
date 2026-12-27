@@ -371,7 +371,6 @@ class ClassicSaveTest extends WP_UnitTestCase {
 		$without_time = microtime( true ) - $started;
 
 		$this->store( $fields );
-		wp_cache_flush();
 		$before  = $wpdb->num_queries;
 		$started = microtime( true );
 		$order   = $this->place( $data );
