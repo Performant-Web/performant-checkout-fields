@@ -146,6 +146,63 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="Size &lt;b&gt;x&lt;/b&gt;"', $out );
 	}
 
+	public function test_radio_with_options_is_stored() {
+		$this->nonce( 'perfcf_save_field' );
+		$result = Screen::process(
+			array(
+				'perfcf_action' => 'save',
+				'type'          => 'radio',
+				'label'         => 'Contact by',
+				'location'      => 'order',
+				'options'       => "Email\nPhone",
+			)
+		);
+		$this->assertArrayHasKey( 'redirect', $result );
+		Store::flush();
+		$this->assertSame( 'radio', Store::fields()[0]['type'] );
+		$this->assertSame( array( 'Email', 'Phone' ), Store::fields()[0]['options'] );
+	}
+
+	public function test_radio_without_options_shows_error_and_stores_nothing() {
+		$this->nonce( 'perfcf_save_field' );
+		$result = Screen::process(
+			array(
+				'perfcf_action' => 'save',
+				'type'          => 'radio',
+				'label'         => 'Contact by',
+				'location'      => 'order',
+				'options'       => '',
+			)
+		);
+		$this->assertSame( array(), Store::fields() );
+		$GLOBALS['perfcf_screen_state'] = $result;
+		$this->assertStringContainsString( 'Add at least one option', $this->render() );
+	}
+
+	public function test_textarea_is_stored() {
+		$this->nonce( 'perfcf_save_field' );
+		$result = Screen::process(
+			array(
+				'perfcf_action' => 'save',
+				'type'          => 'textarea',
+				'label'         => 'Delivery note',
+				'location'      => 'order',
+			)
+		);
+		$this->assertArrayHasKey( 'redirect', $result );
+		Store::flush();
+		$this->assertSame( 'textarea', Store::fields()[0]['type'] );
+	}
+
+	public function test_form_offers_both_types_and_the_block_checkout_note() {
+		$_GET['action'] = 'add';
+		$out            = $this->render();
+		$this->assertStringContainsString( '<option value="textarea"', $out );
+		$this->assertStringContainsString( '<option value="radio"', $out );
+		$this->assertStringContainsString( 'On the block checkout a radio is shown as a select, and a textarea as a one-line text field.', $out );
+		$this->assertStringContainsString( 'For select and radio fields. One per line.', $out );
+	}
+
 	public function test_delete_records_the_key() {
 		Store::save(
 			array(

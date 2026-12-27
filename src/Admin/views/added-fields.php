@@ -27,6 +27,8 @@ $perfcf_types     = array(
 	'select'   => __( 'Select', 'performant-checkout-fields-for-woocommerce' ),
 	'checkbox' => __( 'Checkbox', 'performant-checkout-fields-for-woocommerce' ),
 	'date'     => __( 'Date', 'performant-checkout-fields-for-woocommerce' ),
+	'textarea' => __( 'Textarea', 'performant-checkout-fields-for-woocommerce' ),
+	'radio'    => __( 'Radio', 'performant-checkout-fields-for-woocommerce' ),
 );
 $perfcf_locations = array(
 	'contact' => __( 'Contact', 'performant-checkout-fields-for-woocommerce' ),
@@ -81,7 +83,8 @@ $perfcf_locations = array(
 						<?php foreach ( $perfcf_types as $perfcf_code => $perfcf_name ) : ?>
 							<option value="<?php echo esc_attr( $perfcf_code ); ?>" <?php selected( $perfcf_val( 'type' ), $perfcf_code ); ?>><?php echo esc_html( $perfcf_name ); ?></option>
 						<?php endforeach; ?>
-					</select></td>
+					</select>
+					<p class="description"><?php esc_html_e( 'On the block checkout a radio is shown as a select, and a textarea as a one-line text field.', 'performant-checkout-fields-for-woocommerce' ); ?></p></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="perfcf-label"><?php esc_html_e( 'Label', 'performant-checkout-fields-for-woocommerce' ); ?></label></th>
@@ -118,7 +121,7 @@ $perfcf_locations = array(
 				<tr>
 					<th scope="row"><label for="perfcf-options"><?php esc_html_e( 'Options', 'performant-checkout-fields-for-woocommerce' ); ?></label></th>
 					<td><textarea id="perfcf-options" name="options" rows="5" class="large-text"><?php echo esc_textarea( $perfcf_options ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'For select fields only.', 'performant-checkout-fields-for-woocommerce' ); ?></p></td>
+					<p class="description"><?php esc_html_e( 'For select and radio fields. One per line.', 'performant-checkout-fields-for-woocommerce' ); ?></p></td>
 				</tr>
 			</table>
 			<p class="submit">
