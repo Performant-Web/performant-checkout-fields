@@ -108,6 +108,13 @@ The `perfcf_field_applies` filter receives `true` for an added field whose condi
 
 The `perfcf_express_methods` filter receives the ids of the payment gateways that count as express methods (the Added fields tab warning and the classic checkout's express handling use them); it can add ids.
 
+== Screenshots ==
+
+1. The Added fields tab, with three added fields: PO number, Gift note and Tax ID.
+2. The Core fields tab: change the label and placeholder of the core fields, and hide or require the ones WooCommerce allows.
+3. The classic checkout, with a "PO number" field in the order notes section.
+4. The order screen's "Checkout fields" box, showing the PO number a shopper entered.
+
 == Changelog ==
 
 = 0.1.0 =

@@ -84,6 +84,43 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'WC tested up to', self::readme() );
 	}
 
+	/**
+	 * Each numbered caption under == Screenshots == needs its .wordpress-org/screenshot-<n>.png, and each image needs its caption.
+	 */
+	public function test_every_numbered_caption_has_a_screenshot_file() {
+		$captions = self::screenshot_captions();
+		$this->assertNotEmpty( $captions, 'No numbered captions under == Screenshots == in readme.txt.' );
+		foreach ( array_keys( $captions ) as $number ) {
+			$this->assertFileExists( PERFCF_DIR . "/.wordpress-org/screenshot-$number.png", "Caption $number has no image." );
+		}
+	}
+
+	public function test_every_screenshot_file_has_a_numbered_caption() {
+		$captions = self::screenshot_captions();
+		foreach ( glob( PERFCF_DIR . '/.wordpress-org/screenshot-*.png' ) as $file ) {
+			$number = (int) preg_replace( '/^.*screenshot-(\d+)\.png$/', '$1', $file );
+			$this->assertArrayHasKey( $number, $captions, basename( $file ) . ' has no caption under == Screenshots ==.' );
+		}
+	}
+
+	/**
+	 * The numbered captions under == Screenshots ==, keyed by number.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function screenshot_captions() {
+		$section = explode( '== Screenshots ==', self::readme() )[1] ?? '';
+		$section = explode( "\n== ", $section )[0];
+
+		$captions = array();
+		if ( preg_match_all( '/^(\d+)\.\s+(.+)$/m', $section, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$captions[ (int) $match[1] ] = trim( $match[2] );
+			}
+		}
+		return $captions;
+	}
+
 	public function test_the_readme_no_longer_says_in_development_in_the_description() {
 		$description = explode( '== Frequently Asked Questions ==', self::readme() )[0];
 		$this->assertStringNotContainsString( 'not yet released', $description );
