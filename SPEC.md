@@ -7,7 +7,7 @@
 | Slug | `performant-checkout-fields-for-woocommerce` (free on WordPress.org when checked 2026-12-25; recheck before submission). The repository is `performant-checkout-fields` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`); the block checkout part needs the WooCommerce version that has `woocommerce_register_additional_checkout_field` (§15 item 1) |
 | Research | factory `research/performant-checkout-fields.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -105,7 +105,7 @@ Each has a test in §12.
 | Express checkout (Apple Pay, Google Pay, PayPal buttons) not broken by our fields | Yes (F7) |
 | Site Health test and Copy diagnostics | Yes |
 
-**Not doing (v1), and why:** field conditions (show a field only if another has a value); file upload (needs legal and storage rules); more field types (textarea on the block checkout, radio, multi-select); per-product or per-category fields; price-changing fields; reordering core fields in the block checkout (WooCommerce does not allow it, §15 item 1); removing country, postcode and the other protected fields; separate shipping and billing values for one added field on the block checkout (WooCommerce stores one definition in both address forms); fields for the My Account address form beyond what WooCommerce does with them.
+**Not doing (v1), and why:** file upload (needs legal and storage rules); multi-select type (§15 item 9); field conditions on the block checkout (§15 item 8; shipped on the classic checkout in v0.2, see below); price-changing fields; reordering core fields in the block checkout (WooCommerce does not allow it, §15 item 1); removing country, postcode and the other protected fields; separate shipping and billing values for one added field on the block checkout (WooCommerce stores one definition in both address forms); fields for the My Account address form beyond what WooCommerce does with them.
 
 **v0.2 scope.** Written from the "later" items above; no outside connection, no new dependency, no new personal data (a textarea can hold longer text, but it is the same kind of value, kept under the same rules and the same 1,000-character limit).
 
