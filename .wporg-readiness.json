@@ -5,6 +5,7 @@
 		"checkout manager"
 	],
 	"allowedHosts": [
-		"github.com"
+		"github.com",
+		"performantweb.com"
 	]
 }
