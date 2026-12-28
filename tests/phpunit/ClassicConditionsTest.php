@@ -7,6 +7,7 @@
 
 namespace Performant\CheckoutFields\Tests;
 
+use Performant\CheckoutFields\Fields\Rules;
 use Performant\CheckoutFields\Fields\Store;
 use Performant\CheckoutFields\Plugin;
 use WP_UnitTestCase;
@@ -76,6 +77,45 @@ class ClassicConditionsTest extends WP_UnitTestCase {
 		$this->assertFalse( has_action( 'woocommerce_before_checkout_form', array( \Performant\CheckoutFields\Classic\Conditions::class, 'enqueue' ) ) );
 		$this->assertFalse( has_filter( 'woocommerce_checkout_fields', array( \Performant\CheckoutFields\Classic\Conditions::class, 'attributes' ) ) );
 		Plugin::boot();
+	}
+
+	/**
+	 * The server's decision (Rules::applies) and the script's switch (assets/js/conditions.js) must agree on every
+	 * test, or the shopper sees a field the order then ignores. Change both switches together.
+	 */
+	public function test_the_server_and_the_script_agree_on_every_test() {
+		$source = $this->kind();
+
+		$cases = array(
+			array( 'is', 'Business', 'Business', true ),
+			array( 'is', 'Private', 'Business', false ),
+			array( 'is', ' Business ', 'Business', true ),
+			array( 'is_not', 'Private', 'Business', true ),
+			array( 'is_not', 'Business', 'Business', false ),
+			array( 'any', 'x', '', true ),
+			array( 'any', '', '', false ),
+			array( 'empty', '', '', true ),
+			array( 'empty', 'x', '', false ),
+			array( 'checked', '1', '', true ),
+			array( 'checked', '', '', false ),
+			array( 'not_checked', '', '', true ),
+			array( 'not_checked', '1', '', false ),
+		);
+		foreach ( $cases as list( $test, $posted, $value, $expected ) ) {
+			$field = array(
+				'key'       => 'tax',
+				'condition' => array(
+					'field' => 'kind',
+					'test'  => $test,
+					'value' => $value,
+				),
+			);
+			$this->assertSame(
+				$expected,
+				Rules::applies( $field, array( 'kind' => $posted ), array(), array( $source ) ),
+				"{$test} with posted '{$posted}' against '{$value}'"
+			);
+		}
 	}
 
 	private function checkout_form_hook() {
