@@ -1,8 +1,9 @@
 === Performant Checkout Fields for WooCommerce ===
 Tags: woocommerce, checkout, checkout fields, custom fields, block checkout
-Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.0
+WC requires at least: 11.2
+WC tested up to: 11.4.1
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,7 +23,7 @@ Performant Checkout Fields for WooCommerce adds, removes, requires and reorders 
 * Classic checkout: show an added field only when another added field has a given value, or only when the cart holds chosen products or categories (up to 20). The server applies the rule too, so a hidden field is never required and its value is never stored.
 * Block checkout: such a field is always shown and never required.
 
-= Privacy =
+== Privacy ==
 
 The fields you add can ask shoppers for personal data, such as a tax ID or a birth date; you decide which fields to ask for. The answers are stored with each order, as order data on your own site, and kept as long as the order is kept. The plugin sends nothing anywhere: no field values, no telemetry.
 
@@ -104,12 +105,13 @@ The `perfcf_protected_fields` filter receives the list of protected core field k
 
 The `perfcf_field_args` filter receives the array passed to `woocommerce_register_additional_checkout_field()` for each added field on the block checkout, and the stored definition as the second argument.
 
-The `perfcf_field_applies` filter receives whether an added field applies on the classic checkout (true or false), the field definition and the submitted values, and returns the decision. It can hide a field that would apply and never show one that doesn't, and it never touches a protected core field.
+The `perfcf_field_applies` filter receives `true` for an added field whose condition and cart rule hold, the field definition and the submitted values, and returns the decision. It is not called for a field already hidden, so it can hide a field but never show one that doesn't apply, and it never touches a protected core field.
+
+The `perfcf_express_methods` filter receives the ids of the payment gateways that count as express methods (the Added fields tab warning and the classic checkout's express handling use them); it can add ids.
 
 == Changelog ==
 
 = 0.1.0 =
-* In development.
 * Uninstall also removes the plugin's order meta (field values, labels, not-collected notes) from every order, 500 orders at a time, unless "Keep data" is ticked. WooCommerce must be active at uninstall for this; otherwise the order meta stays.
 * Copy diagnostics: a plain-text block on the plugin's screen and in Site Health → Info, to paste into a support request.
 * Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
