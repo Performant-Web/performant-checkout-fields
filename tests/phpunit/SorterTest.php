@@ -99,6 +99,25 @@ class SorterTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'perfcf_b', 'perfcf_a' ), Store::order()['order'] );
 	}
 
+	private function assert_refused( array $order ) {
+		$this->expectException( \WPDieException::class );
+		try {
+			Sorter::save( array( 'order' => $order ) );
+		} finally {
+			$this->assertFalse( get_option( Store::OPTION ) );
+		}
+	}
+
+	public function test_wrong_nonce_stores_nothing() {
+		$_REQUEST['_wpnonce'] = 'nope';
+		$this->assert_refused( array( 'order' => array( 'perfcf_a' ) ) );
+	}
+
+	public function test_missing_nonce_stores_nothing() {
+		unset( $_REQUEST['_wpnonce'] );
+		$this->assert_refused( array( 'order' => array( 'perfcf_a' ) ) );
+	}
+
 	public function test_subscriber_gets_403() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
