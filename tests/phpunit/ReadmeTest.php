@@ -71,6 +71,33 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'not yet released', $description );
 	}
 
+	public function test_the_0_1_0_changelog_has_no_placeholder() {
+		$entry = self::changelog_entry( '0.1.0' );
+		$this->assertNotSame( '', $entry, 'No = 0.1.0 = entry in the changelog.' );
+		$this->assertStringNotContainsString( 'In development', $entry );
+	}
+
+	/**
+	 * The changelog is read by owners and shoppers: no issue numbers, option or class names, or batch sizes.
+	 */
+	public function test_the_0_1_0_changelog_is_in_customer_words() {
+		$entry = self::changelog_entry( '0.1.0' );
+		$this->assertNotSame( '', $entry, 'No = 0.1.0 = entry in the changelog.' );
+		$this->assertDoesNotMatchRegularExpression( '/#\d+|perfcf_|Performant\\\\|order meta|\b500\b/', $entry );
+	}
+
+	/**
+	 * The bullets under one version's heading in the changelog, or '' when there is none.
+	 *
+	 * @param string $version The version, such as 0.1.0.
+	 * @return string
+	 */
+	private static function changelog_entry( $version ) {
+		$changelog = explode( '== Changelog ==', self::readme() )[1] ?? '';
+		$parts     = explode( "= $version =", $changelog );
+		return isset( $parts[1] ) ? explode( "\n= ", $parts[1] )[0] : '';
+	}
+
 	/**
 	 * The text of every PHP file under src/, concatenated.
 	 *
