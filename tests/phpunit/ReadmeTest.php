@@ -66,6 +66,24 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'perfcf_field_applies', self::readme() );
 	}
 
+	/**
+	 * WordPress.org reads these two requirements from the readme; WordPress reads them from the plugin header.
+	 * A mismatch means one of them is out of date.
+	 */
+	public function test_requires_headers_match_the_plugin_header() {
+		foreach ( array( 'Requires at least', 'Requires PHP' ) as $header ) {
+			$this->assertSame( self::header( PERFCF_DIR . '/performant-checkout-fields-for-woocommerce.php', $header ), self::header( PERFCF_DIR . '/readme.txt', $header ), "$header differs from the plugin header." );
+		}
+	}
+
+	/**
+	 * WooCommerce reads the WC headers from the plugin header, and the readme parser ignores them.
+	 */
+	public function test_the_wc_headers_are_only_in_the_plugin_header() {
+		$this->assertStringNotContainsString( 'WC requires at least', self::readme() );
+		$this->assertStringNotContainsString( 'WC tested up to', self::readme() );
+	}
+
 	public function test_the_readme_no_longer_says_in_development_in_the_description() {
 		$description = explode( '== Frequently Asked Questions ==', self::readme() )[0];
 		$this->assertStringNotContainsString( 'not yet released', $description );
@@ -112,6 +130,18 @@ class ReadmeTest extends WP_UnitTestCase {
 			}
 		}
 		return $text;
+	}
+
+	/**
+	 * The value of one header line in a plugin file or readme.txt, or '' when absent.
+	 *
+	 * @param string $path   The file to read.
+	 * @param string $header The header's name, such as Requires PHP.
+	 * @return string
+	 */
+	private static function header( $path, $header ) {
+		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return preg_match( '/^[ \t*]*' . preg_quote( $header, '/' ) . ':[ \t]*(.+?)\s*$/m', $text, $match ) ? $match[1] : '';
 	}
 
 	/**
