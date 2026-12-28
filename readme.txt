@@ -112,20 +112,13 @@ The `perfcf_express_methods` filter receives the ids of the payment gateways tha
 == Changelog ==
 
 = 0.1.0 =
-* Uninstall also removes the plugin's order meta (field values, labels, not-collected notes) from every order, 500 orders at a time, unless "Keep data" is ticked. WooCommerce must be active at uninstall for this; otherwise the order meta stays.
-* Copy diagnostics: a plain-text block on the plugin's screen and in Site Health → Info, to paste into a support request.
-* Privacy: added-field values are in WordPress's personal data export, removed by its erasure, and the plugin suggests privacy policy text.
-* Order values: a "Checkout fields" box on the order screen, and the values in order emails, on the thank-you page and in My Account → Orders → View.
-* Textarea values keep their line breaks in those HTML views, and stay escaped.
-* Added fields: textarea and radio types. On the block checkout a radio is drawn as a select and a textarea as a one-line text field.
-* Added fields: a "Show this field" section on the add and edit form: show a field only when another field has a value, or when the cart has chosen products or categories. On the block checkout the field is always shown and never required.
-* Classic checkout: a field with a cart rule is left out when the cart doesn't match, and a field whose condition or cart rule doesn't apply at the order is neither required nor stored (express payments don't mark it "Not collected"). A deleted product or category is removed from the rules.
-* Express buttons: the Added fields tab warns when a required added field exists and an express method is active; on the classic checkout an express order is placed and the missing fields are recorded and shown as "Not collected" in the order screen's Checkout fields box.
-* Runs only with WooCommerce 11.2 or newer; otherwise stays inert.
-* Classic checkout: added fields, removed or required core fields and the field order apply to the checkout.
-* Core fields tab: hide, require, relabel core fields; protected fields locked; block checkout limits stated.
-* Classic checkout: added fields' values are checked on the server and saved on the order, with their labels as placed.
-* Core fields tab: drag and drop, or Move up / Move down buttons, to reorder the classic checkout fields in each section.
-* Block checkout: added fields are registered with WooCommerce and Company, Address line 2 and Phone follow the Core fields tab; labels as placed are saved on the order.
-* Uninstall removes the plugin's settings, unless "Keep data" is ticked (each site decides for itself on a network).
-* Adds WooCommerce → Checkout fields, with an "Added fields" tab to add, edit and delete text, select, checkbox and date fields.
+* Add text, select, checkbox, date, textarea and radio fields to the classic checkout, in billing, shipping or order notes.
+* Add text, select, checkbox, date, textarea and radio fields to the block checkout, in Contact, Address or Order information. A radio shows as a select and a textarea as a one-line text field there.
+* Hide, require, relabel and reorder the removable core fields on the classic checkout. On the block checkout, hide or require Company, Address line 2 and Phone.
+* Protected fields that WooCommerce, payment gateways and tax calculation need stay locked.
+* Show an added field only when another added field has a given value, or when the cart holds chosen products or categories (classic checkout only).
+* Added field values appear on the order screen, in order emails, on the thank-you page and in My Account → Orders.
+* Privacy: added field values are included in WordPress's personal data export and removed by its erasure, and the plugin suggests privacy policy text under Settings → Privacy.
+* Express buttons (Apple Pay, Google Pay, PayPal): the Added fields tab warns when a required added field would not be asked for.
+* Site Health → Status has a Checkout fields test, and Copy diagnostics on the Checkout fields screen gives text to paste into a support request.
+* Deleting the plugin removes its settings and the values it saved on orders, unless you tick Keep data.
