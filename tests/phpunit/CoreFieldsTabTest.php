@@ -103,6 +103,35 @@ class CoreFieldsTabTest extends WP_UnitTestCase {
 		}
 	}
 
+	private function assert_refused( array $post ) {
+		$this->expectException( \WPDieException::class );
+		try {
+			Screen::process( $post );
+		} finally {
+			$this->assertFalse( get_option( Store::OPTION ) );
+		}
+	}
+
+	public function test_wrong_nonce_stores_nothing() {
+		$_REQUEST['_wpnonce'] = 'nope';
+		$this->assert_refused(
+			array(
+				'perfcf_action' => 'core',
+				'core'          => array( 'company' => array( 'state' => 'hidden' ) ),
+			)
+		);
+	}
+
+	public function test_missing_nonce_stores_nothing() {
+		unset( $_REQUEST['_wpnonce'] );
+		$this->assert_refused(
+			array(
+				'perfcf_action' => 'core',
+				'core'          => array( 'company' => array( 'state' => 'hidden' ) ),
+			)
+		);
+	}
+
 	public function test_block_column_and_notes() {
 		$html = $this->render();
 		$this->assertSame( 9, substr_count( $html, 'Not changeable on the block checkout' ) );

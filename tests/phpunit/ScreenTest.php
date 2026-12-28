@@ -105,6 +105,74 @@ class ScreenTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_delete_with_wrong_nonce_stores_nothing() {
+		Store::save( array( 'fields' => array( $this->field( 'po_number' ) ) ) );
+		$before               = get_option( Store::OPTION );
+		$_REQUEST['_wpnonce'] = 'nope';
+		$this->expectException( 'WPDieException' );
+		try {
+			Screen::process(
+				array(
+					'perfcf_action' => 'delete',
+					'key'           => 'po_number',
+				)
+			);
+		} finally {
+			$this->assertSame( $before, get_option( Store::OPTION ) );
+			$this->assertSame( array(), Store::deleted_keys() );
+		}
+	}
+
+	public function test_delete_with_missing_nonce_stores_nothing() {
+		Store::save( array( 'fields' => array( $this->field( 'po_number' ) ) ) );
+		$before = get_option( Store::OPTION );
+		unset( $_REQUEST['_wpnonce'] );
+		$this->expectException( 'WPDieException' );
+		try {
+			Screen::process(
+				array(
+					'perfcf_action' => 'delete',
+					'key'           => 'po_number',
+				)
+			);
+		} finally {
+			$this->assertSame( $before, get_option( Store::OPTION ) );
+			$this->assertSame( array(), Store::deleted_keys() );
+		}
+	}
+
+	public function test_settings_with_wrong_nonce_keeps_the_stored_value() {
+		update_option( Screen::KEEP_DATA, '0', false );
+		$_REQUEST['_wpnonce'] = 'nope';
+		$this->expectException( 'WPDieException' );
+		try {
+			Screen::process(
+				array(
+					'perfcf_action' => 'settings',
+					'keep_data'     => '1',
+				)
+			);
+		} finally {
+			$this->assertSame( '0', get_option( Screen::KEEP_DATA ) );
+		}
+	}
+
+	public function test_settings_with_missing_nonce_keeps_the_stored_value() {
+		update_option( Screen::KEEP_DATA, '0', false );
+		unset( $_REQUEST['_wpnonce'] );
+		$this->expectException( 'WPDieException' );
+		try {
+			Screen::process(
+				array(
+					'perfcf_action' => 'settings',
+					'keep_data'     => '1',
+				)
+			);
+		} finally {
+			$this->assertSame( '0', get_option( Screen::KEEP_DATA ) );
+		}
+	}
+
 	public function test_empty_state_and_privacy_line() {
 		$out = $this->render();
 		$this->assertStringContainsString( 'No added fields yet', $out );
