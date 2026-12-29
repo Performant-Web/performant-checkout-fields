@@ -114,7 +114,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # the docs-only check lists the PR's files
-    uses: Performant-Web/ci/.github/workflows/wp-stack.yml@c6cfcec2724c57354cebf4f72fd45886f2d70b64 # ci#101 trial, not for merge
+    uses: Performant-Web/ci/.github/workflows/wp-stack.yml@06d9d546b8a69f990875cbb1ddf9b6ddb716fdcd # ci#101 trial, not for merge
     with:
       # A WordPress release bump (wp-release/<version>, factory#124): the full matrix.
       # Otherwise by event: scheduled and manual "nightly".
