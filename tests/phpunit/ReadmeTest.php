@@ -104,6 +104,18 @@ class ReadmeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The plugin page shows every image at one size: a 1280 x 900 viewport capture, never a full page.
+	 */
+	public function test_every_screenshot_is_1280_by_900() {
+		$files = glob( PERFCF_DIR . '/.wordpress-org/screenshot-*.png' );
+		$this->assertNotEmpty( $files, 'No screenshots in .wordpress-org/.' );
+		foreach ( $files as $file ) {
+			$size = getimagesize( $file );
+			$this->assertSame( array( 1280, 900 ), array( $size[0], $size[1] ), basename( $file ) . ' is not 1280x900.' );
+		}
+	}
+
+	/**
 	 * The numbered captions under == Screenshots ==, keyed by number.
 	 *
 	 * @return array<int, string>
