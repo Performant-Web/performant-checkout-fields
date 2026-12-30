@@ -1,5 +1,5 @@
 import { gzipSync } from 'zlib';
-import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
+import { request as playwrightRequest, type APIRequestContext, type TestInfo } from '@playwright/test';
 import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { perfHarness, perfSamples, testsCli, wpCli } from './utils/debug-log';
 import { setPluginStatus } from './utils/main-flow';
@@ -11,6 +11,7 @@ import { setPluginStatus } from './utils/main-flow';
 // neither page's HTML may load a script or stylesheet of ours. Times are attached, not asserted (DECISIONS row 109).
 const RUNS = 50;
 const ROUNDS = 5;
+const CART_LINES = 10;
 const OUR_PATH = '/performant-checkout-fields-for-woocommerce/';
 const FIELDS = {
 	fields: [
@@ -76,6 +77,28 @@ async function compare( requestUtils: RequestUtils, shopper: APIRequestContext, 
 		await sample( shopper, paths, RUNS / ROUNDS, on );
 	}
 	return { off, on };
+}
+
+/** Medians per page, inactive then active; attaches the report and fails on any added query. */
+async function expectNoAddedQueries( testInfo: TestInfo, pages: { name: string; path: string }[], off: Samples, on: Samples ): Promise< void > {
+	const figures = pages.map( ( { name, path } ) => {
+		const rowsOff = off[ path ] ?? [];
+		const rowsOn = on[ path ] ?? [];
+		expect( rowsOff.length, `samples for ${ name }, inactive` ).toBeGreaterThanOrEqual( RUNS - ROUNDS );
+		expect( rowsOn.length, `samples for ${ name }, active` ).toBeGreaterThanOrEqual( RUNS - ROUNDS );
+		const queries = [ median( rowsOff.map( ( row ) => row.queries ) ), median( rowsOn.map( ( row ) => row.queries ) ) ];
+		const ms = [ median( rowsOff.map( ( row ) => row.total_ms ) ), median( rowsOn.map( ( row ) => row.total_ms ) ) ];
+		return {
+			name,
+			added: queries[ 1 ] - queries[ 0 ],
+			line: `${ name } (${ path }): queries ${ queries[ 0 ] } → ${ queries[ 1 ] }; median ${ ms[ 0 ].toFixed( 2 ) } → ${ ms[ 1 ].toFixed( 2 ) } ms (not gated)`,
+		};
+	} );
+	const report = [ 'inactive → active, per checkout page:', ...figures.map( ( figure ) => `  ${ figure.line }` ) ].join( '\n' );
+	console.log( report );
+	await testInfo.attach( 'checkout-budget.txt', { body: report, contentType: 'text/plain' } );
+	const failures = figures.filter( ( { added } ) => added !== 0 ).map( ( { name, added } ) => `${ name }: ${ added } added queries (median)` );
+	expect( failures, `+0 queries on the checkout pages (SPEC §10)\n${ report }\n` ).toEqual( [] );
 }
 
 /** The URLs of the scripts and stylesheets a page's HTML loads. */
@@ -175,23 +198,58 @@ test.describe( 'Checkout page budgets', () => {
 		const { off, on } = await compare( requestUtils, shopper, paths );
 		await shopper.dispose();
 
-		const figures = pages.map( ( { name, path } ) => {
-			const rowsOff = off[ path ] ?? [];
-			const rowsOn = on[ path ] ?? [];
-			expect( rowsOff.length, `samples for ${ name }, inactive` ).toBeGreaterThanOrEqual( RUNS - ROUNDS );
-			expect( rowsOn.length, `samples for ${ name }, active` ).toBeGreaterThanOrEqual( RUNS - ROUNDS );
-			const queries = [ median( rowsOff.map( ( row ) => row.queries ) ), median( rowsOn.map( ( row ) => row.queries ) ) ];
-			const ms = [ median( rowsOff.map( ( row ) => row.total_ms ) ), median( rowsOn.map( ( row ) => row.total_ms ) ) ];
-			return {
-				name,
-				added: queries[ 1 ] - queries[ 0 ],
-				line: `${ name } (${ path }): queries ${ queries[ 0 ] } → ${ queries[ 1 ] }; median ${ ms[ 0 ].toFixed( 2 ) } → ${ ms[ 1 ].toFixed( 2 ) } ms (not gated)`,
+		await expectNoAddedQueries( testInfo, pages, off, on );
+	} );
+
+	test( 'block checkout with enforced rules and a 10-line cart: +0 queries and none of our assets (v0.3)', async ( { requestUtils, baseURL }, testInfo ) => {
+		// SPEC §10 v0.3 row. budget_tax's condition reads a contact value (pinned: value_contact); budget_cart's cart rule
+		// reads the cart's simple-product ids (pinned: product_ids). Both are enforced on the block checkout (F15).
+		const cartIds: number[] = [];
+		try {
+			for ( let line = 0; line < CART_LINES; line++ ) {
+				const product = await requestUtils.rest< { id: number } >( {
+					method: 'POST',
+					path: '/wc/v3/products',
+					data: { name: `Checkout budget cart ${ line + 1 }`, type: 'simple', regular_price: '10', virtual: true },
+				} );
+				cartIds.push( product.id );
+			}
+			const withRule = {
+				fields: [
+					...FIELDS.fields,
+					{ key: 'budget_cart', type: 'text', label: 'Budget cart', location: 'order', required: true, placeholder: '', options: [], cart: { products: [ cartIds[ 0 ] ], categories: [] } },
+				],
 			};
-		} );
-		const report = [ 'inactive → active, per checkout page:', ...figures.map( ( figure ) => `  ${ figure.line }` ) ].join( '\n' );
-		console.log( report );
-		await testInfo.attach( 'checkout-budget.txt', { body: report, contentType: 'text/plain' } );
-		const failures = figures.filter( ( { added } ) => added !== 0 ).map( ( { name, added } ) => `${ name }: ${ added } added queries (median)` );
-		expect( failures, `+0 queries on the checkout pages (SPEC §10)\n${ report }\n` ).toEqual( [] );
+			wpCli( `option update perfcf_fields ${ quote( JSON.stringify( withRule ) ) } --format=json` );
+
+			const shopper = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+			for ( const id of cartIds ) {
+				expect( ( await shopper.get( `/?add-to-cart=${ id }` ) ).ok(), `product ${ id } is added to the cart` ).toBe( true );
+			}
+			const cart = await shopper.get( '/?rest_route=/wc/store/v1/cart' );
+			const { items } = ( await cart.json() ) as { items: unknown[] };
+			expect( items.length, 'the guest cart has 10 lines' ).toBe( CART_LINES );
+
+			const block = pages.find( ( page ) => 'block' === page.name );
+			if ( ! block ) {
+				throw new Error( 'the block checkout page was not created in beforeAll' );
+			}
+			await setPluginStatus( requestUtils, 'active' );
+			const response = await shopper.get( block.path, { maxRedirects: 0 } );
+			const html = await response.text();
+			expect( response.status(), 'the block checkout loads, not a redirect' ).toBe( 200 );
+			expect( html, 'the block page is a checkout' ).toMatch( block.marker );
+			const ours = assetUrls( html ).filter( ( url ) => url.includes( OUR_PATH ) );
+			expect( ours, 'none of ours on the block checkout with enforced rules' ).toEqual( [] );
+
+			const { off, on } = await compare( requestUtils, shopper, [ block.path ] );
+			await shopper.dispose();
+			await expectNoAddedQueries( testInfo, [ block ], off, on );
+		} finally {
+			wpCli( `option update perfcf_fields ${ quote( JSON.stringify( FIELDS ) ) } --format=json` );
+			for ( const id of cartIds ) {
+				await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/products/${ id }`, params: { force: true } } );
+			}
+		}
 	} );
 } );
