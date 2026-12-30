@@ -8,4 +8,6 @@
 
 **v0.2 build order:** Milestone 6: `Fields\Definition` (the `condition` and `cart` keys, the two types) and `Fields\Rules`, with unit tests first (F12, F13, F14 rules). Milestone 7: the types on both checkouts: `Classic\AddedFields`, `Classic\Save`, `Blocks\Register` mapping, `Orders\Display`, `Privacy` (F14). Milestone 8: rules at the order: `Classic\Save` and `Classic\Filter` apply `Fields\Rules`; the block checkout shows such fields optional (F12, F13; SPEC §15 items 7, 8, 10 settled first). Milestone 9: `Classic\Conditions` (the script and data attributes), the form section in `Admin\Screen`, and the §10 budget tests.
 
+**Then: v0.3** (banked, `priority:3`, after v0.2): conditions and cart rules on the block checkout (SPEC F15, §15 item 8), in two steps: step 1 the contract test that pins which keys WooCommerce's checkout document exposes, step 2 `Blocks\Register` maps only those keys to `hidden` and `required` rules. The planner files the two issues after the SPEC change merges.
+
 **Next:** feedback from the first users, then the Pro candidates (in the Pro repo, once v0.1 ships). Not in v0.2 and waiting for Mike: file upload, price-changing fields, multi-select (SPEC §7, §15 item 9).
