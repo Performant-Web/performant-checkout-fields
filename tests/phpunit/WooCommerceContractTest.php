@@ -11,8 +11,13 @@
 namespace Performant\CheckoutFields\Tests;
 
 use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
+use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFieldsSchema\DocumentObject;
 use Automattic\WooCommerce\Blocks\Package;
 use Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils;
+use WC_Product_Attribute;
+use WC_Product_Simple;
+use WC_Product_Variable;
+use WC_Product_Variation;
 use WP_UnitTestCase;
 
 /**
@@ -307,5 +312,157 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 		$this->assertSame( 'order', $fields->get_field_location( 'perfcf-test/conditional' ) );
 		$this->assertTrue( $fields->is_conditional_field( 'perfcf-test/conditional' ) );
 		$this->assertFalse( $fields->is_conditional_field( 'perfcf-test/plain' ) );
+	}
+
+	/**
+	 * Build the checkout document the way WooCommerce does for a checkout request.
+	 *
+	 * Mirrors CheckoutTrait::get_document_object_from_rest_request() (src/StoreApi/Utilities/CheckoutTrait.php, line 491 in
+	 * WooCommerce 11.4.2): contact values go under customer.additional_fields, order values under checkout.additional_fields,
+	 * address values in the billing and shipping address. The cart part is read from WC()->cart by DocumentObject::get_cart_data()
+	 * (src/Blocks/Domain/Services/CheckoutFieldsSchema/DocumentObject.php). Validation::validate_document_object() evaluates rules against get_data().
+	 *
+	 * @param array $contact Contact values.
+	 * @param array $address Address values, used for both addresses.
+	 * @param array $order   Order values.
+	 * @return array The document.
+	 */
+	private function document( array $contact = array(), array $address = array(), array $order = array() ): array {
+		$document = new DocumentObject(
+			array(
+				'customer' => array(
+					'billing_address'   => $address,
+					'shipping_address'  => $address,
+					'additional_fields' => $contact,
+				),
+				'checkout' => array( 'additional_fields' => $order ),
+			)
+		);
+		return json_decode( wp_json_encode( $document->get_data() ), true );
+	}
+
+	/**
+	 * Item 8, step 1: where an added field's value sits in the document, one path per location.
+	 *
+	 * Pinned: contact customer.additional_fields["id"]; order checkout.additional_fields["id"]; address
+	 * customer.billing_address["id"] and customer.shipping_address["id"]. An address field is not in customer.additional_fields or checkout.additional_fields.
+	 */
+	public function test_document_holds_added_field_values_at_pinned_paths(): void {
+		foreach ( array( 'contact', 'address', 'order' ) as $location ) {
+			$this->register(
+				array(
+					'id'       => 'perfcf-test/' . $location . '-value',
+					'label'    => $location,
+					'location' => $location,
+					'type'     => 'text',
+				)
+			);
+		}
+		$doc = $this->document(
+			array( 'perfcf-test/contact-value' => 'c' ),
+			array( 'perfcf-test/address-value' => 'a' ),
+			array( 'perfcf-test/order-value' => 'o' )
+		);
+
+		$this->assertSame( 'c', $doc['customer']['additional_fields']['perfcf-test/contact-value'] );
+		$this->assertSame( 'a', $doc['customer']['billing_address']['perfcf-test/address-value'] );
+		$this->assertSame( 'a', $doc['customer']['shipping_address']['perfcf-test/address-value'] );
+		$this->assertSame( 'o', $doc['checkout']['additional_fields']['perfcf-test/order-value'] );
+		$this->assertArrayNotHasKey( 'perfcf-test/address-value', $doc['customer']['additional_fields'] );
+		$this->assertArrayNotHasKey( 'perfcf-test/address-value', $doc['checkout']['additional_fields'] );
+	}
+
+	/**
+	 * Item 8, step 1: cart item product ids sit in cart.items, one entry per unit; a variation appears as its own id and its parent id is absent.
+	 *
+	 * Source: DocumentObject::get_cart_data() maps each Store API cart item to $item['id'], the product's own id.
+	 */
+	public function test_document_lists_cart_product_ids_in_cart_items(): void {
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		WC()->cart->empty_cart();
+
+		$simple = new WC_Product_Simple();
+		$simple->set_name( 'Contract simple' );
+		$simple->set_regular_price( '5' );
+		$simple_id    = $simple->save();
+		$ids          = $this->variable_product();
+		$parent_id    = $ids[0];
+		$variation_id = $ids[1];
+
+		WC()->cart->add_to_cart( $simple_id, 2 );
+		WC()->cart->add_to_cart( $parent_id, 1, $variation_id, array( 'attribute_size' => 'S' ) );
+		$doc = $this->document();
+		WC()->cart->empty_cart();
+
+		$this->assertSame( array( $simple_id, $simple_id, $variation_id ), $doc['cart']['items'] );
+		$this->assertNotContains( $parent_id, $doc['cart']['items'] );
+	}
+
+	/**
+	 * Item 8, step 1: the document has no category ids, so a category rule has no key to read. Not pinned.
+	 *
+	 * The cart part of the document is a fixed list of keys (DocumentObject::get_cart_data()); none carries categories.
+	 * If WooCommerce adds one, this fails and the path goes into SPEC §15 item 8.
+	 */
+	public function test_document_has_no_category_ids(): void {
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		WC()->cart->empty_cart();
+		$parent = wp_insert_term( 'Contract Gifts', 'product_cat' );
+		$child  = wp_insert_term( 'Contract Christmas', 'product_cat', array( 'parent' => $parent['term_id'] ) );
+		$simple = new WC_Product_Simple();
+		$simple->set_name( 'Contract categorised' );
+		$simple->set_regular_price( '5' );
+		$simple->set_category_ids( array( $child['term_id'] ) );
+		WC()->cart->add_to_cart( $simple->save(), 1 );
+		$doc = $this->document();
+		WC()->cart->empty_cart();
+
+		$this->assertSame(
+			array( 'coupons', 'extensions', 'items', 'items_count', 'items_type', 'items_weight', 'needs_shipping', 'prefers_collection', 'shipping_rates', 'totals' ),
+			$this->sorted_keys( $doc['cart'] )
+		);
+		$this->assertStringNotContainsString( 'categor', wp_json_encode( array_keys( $doc ) ) );
+		$this->assertNotContains( $child['term_id'], $doc['cart']['items'] );
+	}
+
+	/**
+	 * Sorted keys of an array.
+	 *
+	 * @param array $data The array.
+	 * @return string[]
+	 */
+	private function sorted_keys( array $data ): array {
+		$keys = array_keys( $data );
+		sort( $keys );
+		return $keys;
+	}
+
+	/**
+	 * Create a variable product with one variation.
+	 *
+	 * @return int[] Parent id and variation id.
+	 */
+	private function variable_product(): array {
+		$attribute = new WC_Product_Attribute();
+		$attribute->set_name( 'Size' );
+		$attribute->set_options( array( 'S', 'M' ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$parent = new WC_Product_Variable();
+		$parent->set_name( 'Contract variable' );
+		$parent->set_attributes( array( $attribute ) );
+		$parent_id = $parent->save();
+		$variation = new WC_Product_Variation();
+		$variation->set_parent_id( $parent_id );
+		$variation->set_attributes( array( 'size' => 'S' ) );
+		$variation->set_regular_price( '10' );
+		$variation->set_status( 'publish' );
+		$variation_id = $variation->save();
+		WC_Product_Variable::sync( $parent_id );
+		return array( $parent_id, $variation_id );
 	}
 }
