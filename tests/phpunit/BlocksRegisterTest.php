@@ -10,6 +10,7 @@ namespace Performant\CheckoutFields\Tests;
 use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
 use Automattic\WooCommerce\Blocks\Package;
 use Performant\CheckoutFields\Blocks\Register;
+use Performant\CheckoutFields\Classic\Save;
 use Performant\CheckoutFields\Fields\Store;
 use WP_Error;
 use WP_REST_Request;
@@ -300,6 +301,83 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 		$result = $this->checkout( array() );
 
 		$this->assertSame( 400, $result->get_status(), wp_json_encode( $result->get_data() ) );
+	}
+
+	public function test_a_value_for_a_field_its_condition_hides_is_dropped_from_the_order() {
+		$this->store( array( $this->field( 'size', 'contact', 'text' ), $this->field( 'tax_id', 'order', 'text', $this->cond( 'is', 'Business' ) ) ) );
+
+		$private  = $this->order_with( array( 'size' => 'Private' ) );
+		$business = $this->order_with( array( 'size' => 'Business' ) );
+
+		$this->assertSame( '', $private->get_meta( '_wc_other/perfcf/tax_id' ) );
+		$this->assertArrayNotHasKey( 'tax_id', (array) $private->get_meta( '_perfcf_labels' ) );
+		$this->assertSame( 'TAX-1', $business->get_meta( '_wc_other/perfcf/tax_id' ) );
+		$this->assertArrayHasKey( 'tax_id', (array) $business->get_meta( '_perfcf_labels' ) );
+	}
+
+	public function test_a_value_is_dropped_when_the_cart_has_no_product_of_the_rule() {
+		$product = new \WC_Product_Simple();
+		$product->save();
+		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array( $product->get_id() ), array() ) ) ) );
+
+		$order = $this->order_with( array() );
+
+		$this->assertSame( '', $order->get_meta( '_wc_other/perfcf/tax_id' ) );
+	}
+
+	public function test_a_value_is_kept_when_the_field_is_not_enforced() {
+		// A category rule has no pinned document path, so it is not enforced: the field is shown and its value kept.
+		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array(), array( 9 ) ) ) ) );
+
+		$order = $this->order_with( array() );
+
+		$this->assertSame( 'TAX-1', $order->get_meta( '_wc_other/perfcf/tax_id' ) );
+	}
+
+	public function test_the_hook_runs_no_query_without_an_enforced_field() {
+		global $wpdb;
+		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array(), array( 9 ) ) ) ) );
+		$order = new \WC_Order();
+		$order->update_meta_data( '_wc_other/perfcf/tax_id', 'TAX-1' );
+
+		$before = $wpdb->num_queries;
+		Register::drop_hidden_values( $order, new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) );
+
+		$this->assertSame( 0, $wpdb->num_queries - $before );
+	}
+
+	public function test_a_product_rule_reads_no_terms() {
+		global $wpdb;
+		$product = new \WC_Product_Simple();
+		$product->save();
+		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array( $product->get_id() ), array() ) ) ) );
+		$order = new \WC_Order();
+		$order->update_meta_data( '_wc_other/perfcf/tax_id', 'TAX-1' );
+		WC()->cart->empty_cart();
+
+		$start = count( $wpdb->queries ?? array() );
+		Register::drop_hidden_values( $order, new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) );
+
+		$this->assertSame( '', $order->get_meta( '_wc_other/perfcf/tax_id' ) );
+		$terms = array_filter( array_slice( (array) ( $wpdb->queries ?? array() ), $start ), static fn( $q ) => false !== stripos( $q[0], 'term_' ) );
+		$this->assertSame( array(), $terms );
+	}
+
+	/**
+	 * Fires the order action with a real order that holds a Tax ID and the given other values.
+	 *
+	 * @param array<string, string> $values Values by field key, stored as WooCommerce stores contact fields.
+	 */
+	private function order_with( array $values ): \WC_Order {
+		wc_load_cart();
+		$order = new \WC_Order();
+		$order->update_meta_data( '_wc_other/perfcf/tax_id', 'TAX-1' );
+		$order->update_meta_data( Save::LABELS_META, array( 'tax_id' => 'Tax id' ) );
+		foreach ( $values as $key => $value ) {
+			$order->update_meta_data( '_wc_other/perfcf/' . $key, $value );
+		}
+		do_action( 'woocommerce_store_api_checkout_update_order_from_request', $order, new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+		return $order;
 	}
 
 	public function test_a_valid_request_stores_the_value_and_the_label_as_placed() {

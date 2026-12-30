@@ -7,6 +7,7 @@
 
 namespace Performant\CheckoutFields\Blocks;
 
+use Performant\CheckoutFields\Classic\Filter;
 use Performant\CheckoutFields\Classic\Save;
 use Performant\CheckoutFields\Fields\Definition;
 use Performant\CheckoutFields\Fields\Rules;
@@ -49,6 +50,9 @@ final class Register {
 	public static function register(): void {
 		add_action( 'woocommerce_init', array( self::class, 'register_fields' ) );
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'save_labels' ), 10, 2 );
+		// Priority 11: after WooCommerce persists the additional fields (CheckoutTrait::update_order_from_request,
+		// persist_additional_fields_for_order, which runs before this action fires) and after save_labels.
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'drop_hidden_values' ), 11, 2 );
 		foreach ( self::OPTIONS as $option ) {
 			add_filter( 'option_' . $option, array( self::class, 'filter_option' ), 10, 2 );
 			add_filter( 'default_option_' . $option, array( self::class, 'filter_option' ), 10, 2 );
@@ -61,6 +65,7 @@ final class Register {
 	public static function unregister(): void {
 		remove_action( 'woocommerce_init', array( self::class, 'register_fields' ) );
 		remove_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'save_labels' ), 10 );
+		remove_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'drop_hidden_values' ), 11 );
 		foreach ( self::OPTIONS as $option ) {
 			remove_filter( 'option_' . $option, array( self::class, 'filter_option' ), 10 );
 			remove_filter( 'default_option_' . $option, array( self::class, 'filter_option' ), 10 );
@@ -320,6 +325,63 @@ final class Register {
 		if ( array() !== $labels ) {
 			$order->update_meta_data( Save::LABELS_META, $labels );
 		}
+	}
+
+	/**
+	 * Drops the stored value (and its label) of an enforced field whose rule does not apply to the order's values and
+	 * the cart now (SPEC F15). Never refuses the order. Nothing is read when no field is enforced.
+	 *
+	 * @param mixed $order   The order being created.
+	 * @param mixed $request The Store API request.
+	 */
+	public static function drop_hidden_values( $order, $request ): void {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'delete_meta_data' ) || ! method_exists( $order, 'get_meta' ) || ! method_exists( $order, 'update_meta_data' ) || ! $request instanceof \WP_REST_Request ) {
+			return;
+		}
+		$fields   = Store::fields();
+		$enforced = array();
+		foreach ( $fields as $field ) {
+			if ( is_array( $field ) && is_string( $field['key'] ?? null ) && self::enforced( $field, $fields ) ) {
+				$enforced[] = $field;
+			}
+		}
+		if ( array() === $enforced ) {
+			return;
+		}
+		$values = array();
+		foreach ( $fields as $field ) {
+			if ( is_array( $field ) && is_string( $field['key'] ?? null ) ) {
+				$values[ $field['key'] ] = (string) call_user_func( array( $order, 'get_meta' ), self::meta_groups( $field )[0] . $field['key'] );
+			}
+		}
+		$cart   = Filter::cart();
+		$labels = call_user_func( array( $order, 'get_meta' ), Save::LABELS_META );
+		$labels = is_array( $labels ) ? $labels : array();
+		$had    = $labels;
+		foreach ( $enforced as $field ) {
+			if ( Rules::applies( $field, $values, $cart, $fields ) ) {
+				continue;
+			}
+			foreach ( self::meta_groups( $field ) as $prefix ) {
+				$order->delete_meta_data( $prefix . $field['key'] );
+			}
+			unset( $labels[ $field['key'] ] );
+		}
+		if ( $labels !== $had ) {
+			call_user_func( array( $order, 'update_meta_data' ), Save::LABELS_META, $labels );
+		}
+	}
+
+	/**
+	 * The meta key prefixes WooCommerce stores a field's value under: the billing one first (the value a rule reads).
+	 *
+	 * @param array<mixed> $field Stored definition.
+	 * @return string[]
+	 */
+	private static function meta_groups( array $field ): array {
+		return 'address' === ( $field['location'] ?? '' )
+			? array( '_wc_billing/perfcf/', '_wc_shipping/perfcf/' )
+			: array( '_wc_other/perfcf/' );
 	}
 
 	/**
