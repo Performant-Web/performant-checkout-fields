@@ -1,4 +1,5 @@
 === Performant Checkout Fields for WooCommerce ===
+Contributors: performantweb
 Tags: woocommerce, checkout, checkout fields, custom fields, block checkout
 Tested up to: 7.2
 Requires at least: 6.8
