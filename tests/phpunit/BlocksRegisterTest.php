@@ -151,37 +151,133 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 		$this->assertSame( 'Gate codes', $args['placeholder'] );
 	}
 
-	public function test_a_field_with_a_condition_or_a_cart_rule_registers_as_optional() {
-		$conditional = $this->registered_args(
-			$this->field(
-				'po_number',
-				'order',
-				'text',
-				array(
-					'required'  => true,
-					'condition' => array( 'field' => 'size' ),
-				)
-			)
-		);
-		$cart        = $this->registered_args(
-			$this->field(
-				'nick',
-				'order',
-				'text',
-				array(
-					'required' => true,
-					'cart'     => array(
-						'products'   => array( 7 ),
-						'categories' => array(),
-					),
-				)
-			)
-		);
-		$plain       = $this->registered_args( $this->field( 'size', 'order', 'text', array( 'required' => true ) ) );
+	public function test_a_rule_that_cannot_be_enforced_registers_as_optional_without_hidden() {
+		$category = $this->field( 'nick', 'order', 'text', array( 'required' => true ) + $this->cart( array(), array( 7 ) ) );
+		$this->store( array( $category ) );
 
-		$this->assertFalse( $conditional['required'] );
-		$this->assertFalse( $cart['required'] );
+		$args = $this->registered_args_for( 'nick' );
+
+		$this->assertFalse( $args['required'] );
+		$this->assertArrayNotHasKey( 'hidden', $args );
+		$this->assertNull( Register::rules_for( $category, array( $category ), array() ) );
+		$this->assertFalse( Register::enforced( $category, array( $category ) ) );
+	}
+
+	public function test_enforced_says_whether_the_whole_rule_can_be_written() {
+		$source = $this->field( 'size', 'contact' );
+		$field  = $this->field( 'po_number', 'order', 'text', $this->cond( 'any' ) );
+		$plain  = $this->field( 'nick', 'order' );
+
+		$this->assertTrue( Register::enforced( $field, array( $source, $field ) ) );
+		$this->assertFalse( Register::enforced( $plain, array( $source, $plain ) ) );
+	}
+
+	public function test_a_field_without_a_rule_is_unchanged_and_a_dead_condition_is_no_rule() {
+		$plain = $this->registered_args( $this->field( 'size', 'order', 'text', array( 'required' => true ) ) );
+		$dead  = $this->registered_args( $this->field( 'po_number', 'order', 'text', array( 'required' => true ) + $this->cond( 'any', '', 'gone' ) ) );
+
 		$this->assertTrue( $plain['required'] );
+		$this->assertTrue( $dead['required'] );
+		$this->assertArrayNotHasKey( 'hidden', $dead );
+	}
+
+	public function test_an_optional_field_with_an_enforced_rule_has_hidden_and_no_required() {
+		$source = $this->field( 'size', 'contact' );
+		$field  = $this->field( 'po_number', 'order', 'text', $this->cond( 'checked' ) );
+		$this->store( array( $source, $field ) );
+
+		$args = $this->registered_args_for( 'po_number' );
+
+		$this->assertArrayHasKey( 'hidden', $args );
+		$this->assertArrayNotHasKey( 'required', $args );
+	}
+
+	public function test_a_required_field_with_an_enforced_rule_gets_the_rule_as_required() {
+		$source = $this->field( 'size', 'contact' );
+		$field  = $this->field( 'po_number', 'order', 'text', array( 'required' => true ) + $this->cond( 'any' ) );
+		$this->store( array( $source, $field ) );
+
+		$args = $this->registered_args_for( 'po_number' );
+
+		$this->assertSame( Register::rules_for( $field, array( $source, $field ), Register::DOCUMENT_PATHS )['required'], $args['required'] );
+		$this->assertSame( array_merge( array( 'type' => 'object' ), $args['hidden']['not'] ), $args['required'] );
+	}
+
+	/**
+	 * A rule maps to the hidden and required schemas, or to nothing when a path is missing.
+	 *
+	 * @dataProvider rule_rows
+	 *
+	 * @param array      $extra         Rule keys of the field.
+	 * @param array      $paths         Document paths.
+	 * @param array|null $expected_rule Expected rule schema.
+	 */
+	public function test_rules_map_to_hidden_and_required( $extra, $paths, $expected_rule ) {
+		$source = $this->field( 'size', 'contact' );
+		$field  = $this->field( 'po_number', 'order', 'text', array( 'required' => true ) + $extra );
+
+		$rules = Register::rules_for( $field, array( $source, $field ), $paths );
+
+		if ( null === $expected_rule ) {
+			$this->assertNull( $rules );
+			return;
+		}
+		$this->assertSame( array_merge( array( 'type' => 'object' ), $expected_rule ), $rules['required'] );
+		$this->assertSame(
+			array(
+				'type' => 'object',
+				'not'  => $expected_rule,
+			),
+			$rules['hidden']
+		);
+	}
+
+	public function rule_rows() {
+		$paths = Register::DOCUMENT_PATHS;
+		$all   = $paths + array( 'category_ids' => array( 'cart', 'category_ids' ) );
+		$cats  = $this->cart_schema( 'category_ids', array( 9 ) );
+		$prods = $this->cart_schema( 'items', array( 3 ) );
+
+		return array(
+			'is'                    => array( $this->cond( 'is', 'L' ), $paths, $this->value_schema( array( 'const' => 'L' ), true ) ),
+			'is_not'                => array( $this->cond( 'is_not', 'L' ), $paths, $this->value_schema( array( 'not' => array( 'const' => 'L' ) ), false ) ),
+			'any'                   => array( $this->cond( 'any' ), $paths, $this->value_schema( array( 'minLength' => 1 ), true ) ),
+			'empty'                 => array( $this->cond( 'empty' ), $paths, $this->value_schema( array( 'maxLength' => 0 ), false ) ),
+			'checked'               => array( $this->cond( 'checked' ), $paths, $this->value_schema( array( 'const' => true ), true ) ),
+			'not_checked'           => array( $this->cond( 'not_checked' ), $paths, $this->value_schema( array( 'not' => array( 'const' => true ) ), false ) ),
+			'unpinned kind'         => array( $this->cond( 'any' ), array(), null ),
+			'unknown test'          => array( $this->cond( 'weird' ), $paths, null ),
+			'product rule'          => array( $this->cart( array( 3 ), array() ), $paths, $prods ),
+			'category rule'         => array( $this->cart( array(), array( 9 ) ), $all, $cats ),
+			'category not pinned'   => array( $this->cart( array(), array( 9 ) ), $paths, null ),
+			'products or cats'      => array( $this->cart( array( 3 ), array( 9 ) ), $all, array( 'anyOf' => array( $prods, $cats ) ) ),
+			'condition and product' => array(
+				$this->cond( 'any' ) + $this->cart( array( 3 ), array() ),
+				$paths,
+				array( 'allOf' => array( $this->value_schema( array( 'minLength' => 1 ), true ), $prods ) ),
+			),
+		);
+	}
+
+	public function test_an_address_source_reads_the_billing_value() {
+		$source = $this->field( 'size', 'address' );
+		$field  = $this->field( 'po_number', 'order', 'text', $this->cond( 'any' ) );
+
+		$rules = Register::rules_for( $field, array( $source, $field ), Register::DOCUMENT_PATHS );
+
+		$this->assertArrayHasKey( 'billing_address', $rules['hidden']['not']['properties']['customer']['properties'] );
+	}
+
+	public function test_core_fields_are_untouched_by_an_enforced_field() {
+		$source = $this->field( 'size', 'contact' );
+		$field  = $this->field( 'po_number', 'order', 'text', $this->cond( 'any' ) );
+		$this->store( array( $source, $field ) );
+		update_option( 'woocommerce_checkout_phone_field', 'required' );
+
+		Register::register_fields();
+
+		$this->assertSame( 'required', get_option( 'woocommerce_checkout_phone_field' ) );
+		$this->assertSame( 'required', Register::filter_option( 'required', 'woocommerce_checkout_phone_field' ) );
 	}
 
 	public function test_a_mapped_radio_refuses_a_value_outside_its_options() {
@@ -333,6 +429,66 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 		Register::register_fields();
 
 		return $captured;
+	}
+
+	/**
+	 * Registered args of one already-stored field.
+	 *
+	 * @param string $key Field key.
+	 * @return array<string, mixed>
+	 */
+	private function registered_args_for( $key ) {
+		$captured = null;
+		add_filter(
+			'perfcf_field_args',
+			static function ( $args ) use ( &$captured, $key ) {
+				if ( 'perfcf/' . $key === $args['id'] ) {
+					$captured = $args;
+				}
+				return $args;
+			}
+		);
+		Register::register_fields();
+		return $captured;
+	}
+
+	private function cond( $test, $value = '', $source = 'size' ) {
+		return array(
+			'condition' => array(
+				'field' => $source,
+				'test'  => $test,
+				'value' => $value,
+			),
+		);
+	}
+
+	private function cart( array $products, array $categories ) {
+		return array(
+			'cart' => array(
+				'products'   => $products,
+				'categories' => $categories,
+			),
+		);
+	}
+
+	private function value_schema( array $value, $present ) {
+		$leaf = array( 'properties' => array( 'perfcf/size' => $value ) );
+		if ( $present ) {
+			$leaf['required'] = array( 'perfcf/size' );
+		}
+		return array( 'properties' => array( 'customer' => array( 'properties' => array( 'additional_fields' => $leaf ) ) ) );
+	}
+
+	private function cart_schema( $key, array $ids ) {
+		return array(
+			'properties' => array(
+				'cart' => array(
+					'properties' => array( $key => array( 'contains' => array( 'enum' => $ids ) ) ),
+					'required'   => array( $key ),
+				),
+			),
+			'required'   => array( 'cart' ),
+		);
 	}
 
 	private function set_core( $name, $state ) {
