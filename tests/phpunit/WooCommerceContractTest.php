@@ -14,6 +14,7 @@ use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
 use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFieldsSchema\DocumentObject;
 use Automattic\WooCommerce\Blocks\Package;
 use Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils;
+use Performant\CheckoutFields\Blocks\Register;
 use WC_Product_Attribute;
 use WC_Product_Simple;
 use WC_Product_Variable;
@@ -364,12 +365,26 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 			array( 'perfcf-test/order-value' => 'o' )
 		);
 
-		$this->assertSame( 'c', $doc['customer']['additional_fields']['perfcf-test/contact-value'] );
-		$this->assertSame( 'a', $doc['customer']['billing_address']['perfcf-test/address-value'] );
+		$this->assertSame( 'c', $this->at_path( $doc, Register::DOCUMENT_PATHS['value_contact'] )['perfcf-test/contact-value'] );
+		$this->assertSame( 'a', $this->at_path( $doc, Register::DOCUMENT_PATHS['value_address'] )['perfcf-test/address-value'] );
 		$this->assertSame( 'a', $doc['customer']['shipping_address']['perfcf-test/address-value'] );
-		$this->assertSame( 'o', $doc['checkout']['additional_fields']['perfcf-test/order-value'] );
+		$this->assertSame( 'o', $this->at_path( $doc, Register::DOCUMENT_PATHS['value_order'] )['perfcf-test/order-value'] );
 		$this->assertArrayNotHasKey( 'perfcf-test/address-value', $doc['customer']['additional_fields'] );
 		$this->assertArrayNotHasKey( 'perfcf-test/address-value', $doc['checkout']['additional_fields'] );
+	}
+
+	/**
+	 * The value in a document at a path.
+	 *
+	 * @param array    $doc  The document.
+	 * @param string[] $path Keys from the root.
+	 * @return mixed
+	 */
+	private function at_path( array $doc, array $path ) {
+		foreach ( $path as $key ) {
+			$doc = $doc[ $key ];
+		}
+		return $doc;
 	}
 
 	/**
@@ -396,8 +411,9 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 		$doc = $this->document();
 		WC()->cart->empty_cart();
 
-		$this->assertSame( array( $simple_id, $simple_id, $variation_id ), $doc['cart']['items'] );
-		$this->assertNotContains( $parent_id, $doc['cart']['items'] );
+		$items = $this->at_path( $doc, Register::DOCUMENT_PATHS['product_ids'] );
+		$this->assertSame( array( $simple_id, $simple_id, $variation_id ), $items );
+		$this->assertNotContains( $parent_id, $items );
 	}
 
 	/**
@@ -427,6 +443,7 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 		);
 		$this->assertStringNotContainsString( 'categor', wp_json_encode( array_keys( $doc ) ) );
 		$this->assertNotContains( $child['term_id'], $doc['cart']['items'] );
+		$this->assertArrayNotHasKey( 'category_ids', Register::DOCUMENT_PATHS );
 	}
 
 	/**

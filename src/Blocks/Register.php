@@ -9,6 +9,7 @@ namespace Performant\CheckoutFields\Blocks;
 
 use Performant\CheckoutFields\Classic\Save;
 use Performant\CheckoutFields\Fields\Definition;
+use Performant\CheckoutFields\Fields\Rules;
 use Performant\CheckoutFields\Fields\Store;
 use WP_Error;
 
@@ -29,6 +30,17 @@ final class Register {
 	const BLOCK_TYPES = array(
 		'radio'    => 'select',
 		'textarea' => 'text',
+	);
+
+	/**
+	 * Where WooCommerce's checkout document holds what a rule reads (SPEC §15 item 8, step 1; pinned by
+	 * WooCommerceContractTest). A kind not in it is not enforced: category ids are not in the document.
+	 */
+	const DOCUMENT_PATHS = array(
+		'value_contact' => array( 'customer', 'additional_fields' ),
+		'value_address' => array( 'customer', 'billing_address' ),
+		'value_order'   => array( 'checkout', 'additional_fields' ),
+		'product_ids'   => array( 'cart', 'items' ),
 	);
 
 	/**
@@ -62,7 +74,8 @@ final class Register {
 		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) || ! Store::is_saved() ) {
 			return;
 		}
-		foreach ( Store::fields() as $field ) {
+		$fields = Store::fields();
+		foreach ( $fields as $field ) {
 			if ( ! is_array( $field ) || ! isset( $field['key'], $field['type'], $field['location'] ) || ! is_string( $field['key'] ) ) {
 				continue;
 			}
@@ -72,7 +85,7 @@ final class Register {
 			 * @param array<string, mixed> $args  The arguments.
 			 * @param array<mixed>         $field The stored definition.
 			 */
-			$args = apply_filters( 'perfcf_field_args', self::args( $field ), $field );
+			$args = apply_filters( 'perfcf_field_args', self::args( $field, $fields ), $field );
 			woocommerce_register_additional_checkout_field( $args );
 		}
 	}
@@ -80,18 +93,19 @@ final class Register {
 	/**
 	 * Arguments for one field.
 	 *
-	 * @param array<mixed> $field Stored definition.
+	 * @param array<mixed> $field  Stored definition.
+	 * @param array<mixed> $fields All stored definitions.
 	 * @return array<string, mixed>
 	 */
-	private static function args( array $field ) {
+	private static function args( array $field, array $fields ) {
 		$type = self::block_type( $field['type'] );
 		$args = array(
 			'id'                => 'perfcf/' . $field['key'],
 			'label'             => is_string( $field['label'] ?? null ) ? $field['label'] : '',
 			'location'          => $field['location'],
 			'type'              => $type,
-			// Rules are classic-only: a field that is shown or skipped by one can't be required on the block checkout.
-			'required'          => ! empty( $field['required'] ) && ! self::has_rule( $field ),
+			// A live rule that can't be written with pinned paths keeps v0.2: shown, never required.
+			'required'          => ! empty( $field['required'] ) && ! self::has_rule( $field, $fields ),
 			'validate_callback' => static function ( $value ) use ( $field ) {
 				// Empty and required is WooCommerce's own message.
 				if ( '' === $value || null === $value ) {
@@ -117,7 +131,136 @@ final class Register {
 		if ( ! empty( $field['placeholder'] ) && in_array( $type, array( 'text', 'select' ), true ) ) {
 			$args['placeholder'] = $field['placeholder'];
 		}
+		$rules = self::rules_for( $field, $fields, self::DOCUMENT_PATHS );
+		if ( null !== $rules ) {
+			unset( $args['required'] );
+			$args = array_merge( $args, $rules );
+		}
 		return $args;
+	}
+
+	/**
+	 * Whether the field's live rule is written as `hidden` and `required` rules for WooCommerce.
+	 *
+	 * @param array<mixed> $field  Stored definition.
+	 * @param array<mixed> $fields All stored definitions.
+	 */
+	public static function enforced( array $field, array $fields ): bool {
+		return null !== self::rules_for( $field, $fields, self::DOCUMENT_PATHS );
+	}
+
+	/**
+	 * The `hidden` (and, for a required field, `required`) JSON Schema rules for the field's condition and cart rule,
+	 * or null when it has none or any part needs a path that `$paths` lacks. Built from the definition only.
+	 *
+	 * @param array<mixed>            $field  Stored definition.
+	 * @param array<mixed>            $fields All stored definitions.
+	 * @param array<string, string[]> $paths  Document paths by kind, as DOCUMENT_PATHS.
+	 * @return array<string, mixed>|null
+	 */
+	public static function rules_for( array $field, array $fields, array $paths ) {
+		$parts     = array();
+		$condition = Rules::condition( $field, $fields );
+		if ( null !== $condition ) {
+			$part = self::condition_rule( $condition, $fields, $paths );
+			if ( null === $part ) {
+				return null;
+			}
+			$parts[] = $part;
+		}
+		if ( Rules::has_cart_rule( $field ) ) {
+			$part = self::cart_rule( $field, $paths );
+			if ( null === $part ) {
+				return null;
+			}
+			$parts[] = $part;
+		}
+		if ( array() === $parts ) {
+			return null;
+		}
+		$rule  = 1 === count( $parts ) ? $parts[0] : array( 'allOf' => $parts );
+		$rules = array(
+			'hidden' => array(
+				'type' => 'object',
+				'not'  => $rule,
+			),
+		);
+		if ( ! empty( $field['required'] ) ) {
+			$rules['required'] = array_merge( array( 'type' => 'object' ), $rule );
+		}
+		return $rules;
+	}
+
+	/**
+	 * The schema for a condition: the source's value, read as `Rules::condition_holds()` reads it.
+	 *
+	 * @param array<string, string> $condition Normalised condition.
+	 * @param array<mixed>          $fields    All stored definitions.
+	 * @param array<mixed>          $paths     Document paths.
+	 * @return array<string, mixed>|null
+	 */
+	private static function condition_rule( array $condition, array $fields, array $paths ) {
+		$source = null;
+		foreach ( $fields as $candidate ) {
+			if ( is_array( $candidate ) && ( $candidate['key'] ?? null ) === $condition['field'] ) {
+				$source = $candidate;
+			}
+		}
+		$path  = is_array( $source ) && is_string( $source['location'] ?? null ) ? ( $paths[ 'value_' . $source['location'] ] ?? null ) : null;
+		$id    = 'perfcf/' . $condition['field'];
+		$tests = array(
+			'is'          => array( array( 'const' => $condition['value'] ), true ),
+			'is_not'      => array( array( 'not' => array( 'const' => $condition['value'] ) ), false ),
+			'any'         => array( array( 'minLength' => 1 ), true ),
+			'empty'       => array( array( 'maxLength' => 0 ), false ),
+			'checked'     => array( array( 'const' => true ), true ),
+			'not_checked' => array( array( 'not' => array( 'const' => true ) ), false ),
+		);
+		if ( null === $path || ! isset( $tests[ $condition['test'] ] ) ) {
+			return null;
+		}
+		list( $value, $present ) = $tests[ $condition['test'] ];
+		$leaf                    = array( 'properties' => array( $id => $value ) );
+		if ( $present ) {
+			$leaf['required'] = array( $id );
+		}
+		foreach ( array_reverse( $path ) as $key ) {
+			$leaf = array( 'properties' => array( $key => $leaf ) );
+		}
+		return $leaf;
+	}
+
+	/**
+	 * The schema for a cart rule: the cart holds one of the products or categories (SPEC F13, "or").
+	 *
+	 * @param array<mixed> $field The field.
+	 * @param array<mixed> $paths Document paths.
+	 * @return array<string, mixed>|null
+	 */
+	private static function cart_rule( array $field, array $paths ) {
+		$any   = array();
+		$kinds = array(
+			'products'   => 'product_ids',
+			'categories' => 'category_ids',
+		);
+		foreach ( $kinds as $kind => $path_kind ) {
+			$ids = isset( $field['cart'][ $kind ] ) && is_array( $field['cart'][ $kind ] ) ? array_values( array_filter( array_map( 'intval', $field['cart'][ $kind ] ) ) ) : array();
+			if ( array() === $ids ) {
+				continue;
+			}
+			if ( ! isset( $paths[ $path_kind ] ) ) {
+				return null;
+			}
+			$leaf = array( 'contains' => array( 'enum' => $ids ) );
+			foreach ( array_reverse( $paths[ $path_kind ] ) as $key ) {
+				$leaf = array(
+					'properties' => array( $key => $leaf ),
+					'required'   => array( $key ),
+				);
+			}
+			$any[] = $leaf;
+		}
+		return 1 === count( $any ) ? $any[0] : array( 'anyOf' => $any );
 	}
 
 	/**
@@ -132,12 +275,13 @@ final class Register {
 	}
 
 	/**
-	 * Whether the stored field has a condition or a cart rule (the stored keys exist only when a rule is set).
+	 * Whether the stored field has a live condition (its source still exists) or a cart rule.
 	 *
-	 * @param array<mixed> $field Stored definition.
+	 * @param array<mixed> $field  Stored definition.
+	 * @param array<mixed> $fields All stored definitions.
 	 */
-	private static function has_rule( array $field ): bool {
-		return isset( $field['condition'] ) || isset( $field['cart'] );
+	private static function has_rule( array $field, array $fields ): bool {
+		return null !== Rules::condition( $field, $fields ) || Rules::has_cart_rule( $field );
 	}
 
 	/**
