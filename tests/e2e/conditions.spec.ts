@@ -4,7 +4,7 @@ import { wpCli } from './utils/debug-log';
 
 // The conditions flow (SPEC §12 F12): the owner builds "Tax ID, shown only when Customer type is Business" in the
 // Added fields form; a guest on the classic checkout sees it appear without a navigation, and on the block checkout
-// it is always shown and never required.
+// the block checkout rule is in block-conditions.spec.ts.
 const OPTIONS = [ 'woocommerce_checkout_page_id', 'woocommerce_cheque_settings', 'woocommerce_coming_soon', 'woocommerce_default_country' ];
 const saved: Record< string, string > = {};
 let productId = 0;
@@ -120,13 +120,14 @@ test.describe( 'Conditions', () => {
 		await shopper.locator( '#place_order' ).click();
 		await expect( shopper ).toHaveURL( /order-received\/(\d+)/, { timeout: 30_000 } );
 
-		// The block checkout, as a new guest: shown, optional.
+		// The block checkout, as a new guest: the rule is enforced there too (block-conditions.spec.ts), so Tax ID is hidden.
 		await guest.close();
 		const blockGuest = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const blockShopper = await blockGuest.newPage();
 		await blockShopper.goto( `/?add-to-cart=${ productId }` );
 		await blockShopper.goto( `/?page_id=${ blockId }` );
-		await expect( blockShopper.getByLabel( 'Tax ID' ) ).toBeVisible();
+		await expect( blockShopper.getByLabel( 'Customer type' ) ).toBeVisible();
+		await expect( blockShopper.getByLabel( 'Tax ID' ) ).toHaveCount( 0 );
 		await blockShopper.getByLabel( 'Email address' ).fill( 'shopper@example.com' );
 		await blockShopper.getByLabel( 'First name' ).fill( 'Sam' );
 		await blockShopper.getByLabel( 'Last name' ).fill( 'Shopper' );

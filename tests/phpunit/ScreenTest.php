@@ -403,6 +403,40 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'On the block checkout this field is always shown and never required', $out );
 	}
 
+	public function test_edit_form_of_an_enforced_rule_has_no_block_note() {
+		$ruled              = $this->field( 'ruled' );
+		$ruled['condition'] = array(
+			'field' => 'plain',
+			'test'  => 'any',
+			'value' => '',
+		);
+		Store::save( array( 'fields' => array( $this->field( 'plain' ), $ruled ) ) );
+		Store::flush();
+		$_GET['action'] = 'edit';
+		$_GET['key']    = 'ruled';
+		$this->assertStringNotContainsString( 'On the block checkout this field is always shown', $this->render() );
+	}
+
+	public function test_edit_form_of_a_rule_with_an_unpinned_kind_has_the_block_note() {
+		$ruled         = $this->field( 'ruled' );
+		$ruled['cart'] = array(
+			'products'   => array(),
+			'categories' => array( 5 ),
+		);
+		Store::save( array( 'fields' => array( $ruled ) ) );
+		Store::flush();
+		$_GET['action'] = 'edit';
+		$_GET['key']    = 'ruled';
+		$this->assertStringContainsString( 'On the block checkout this field is always shown and never required', $this->render() );
+	}
+
+	public function test_add_form_has_the_block_note_while_a_rule_kind_is_unpinned() {
+		Store::save( array( 'fields' => array( $this->field( 'plain' ) ) ) );
+		Store::flush();
+		$_GET['action'] = 'add';
+		$this->assertStringContainsString( 'On the block checkout this field is always shown and never required', $this->render() );
+	}
+
 	public function test_field_select_lists_only_fields_without_a_rule() {
 		$ruled              = $this->field( 'ruled' );
 		$ruled['condition'] = array(
