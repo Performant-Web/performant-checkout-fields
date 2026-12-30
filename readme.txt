@@ -21,7 +21,7 @@ Performant Checkout Fields for WooCommerce adds, removes, requires and reorders 
 * No notice, banner or pop-up. None of the plugin's scripts or styles load outside the checkout, the order screen and its own settings screen. Nothing is sent anywhere.
 * Textarea and radio fields are available too; on the block checkout a radio is drawn as a select and a textarea as a one-line text field.
 * Classic checkout: show an added field only when another added field has a given value, or only when the cart holds chosen products or categories (up to 20). The server applies the rule too, so a hidden field is never required and its value is never stored.
-* Block checkout: such a field is always shown and never required.
+* Block checkout: such a rule is applied where WooCommerce's checkout gives the plugin what the rule reads (another added field's value, products in the cart). Any other rule leaves the field always shown and never required, and the form says so under the rule.
 
 == Privacy ==
 
@@ -49,7 +49,7 @@ Yes, on the classic checkout. Under "Show this field", choose "Only when…" and
 
 = Why is my conditional field always shown on the block checkout? =
 
-WooCommerce's block checkout gets the field as optional, and in this version it is always shown. The classic checkout is the only place where the rule hides a field.
+On the block checkout a rule is applied where WooCommerce's checkout gives the plugin what the rule reads: another added field's value and products in the cart. For any other rule, such as one on product categories, the field is always shown and never required, and the form says so under the rule. The classic checkout applies every rule.
 
 = What do the Checkout fields messages in Site Health mean? =
 
@@ -119,6 +119,7 @@ The `perfcf_express_methods` filter receives the ids of the payment gateways tha
 == Changelog ==
 
 = 0.1.0 =
+* Block checkout: conditions and cart rules on another added field's value or on products are applied; other rules keep the field always shown and optional.
 * Add text, select, checkbox, date, textarea and radio fields to the classic checkout, in billing, shipping or order notes.
 * Add text, select, checkbox, date, textarea and radio fields to the block checkout, in Contact, Address or Order information. A radio shows as a select and a textarea as a one-line text field there.
 * Hide, require, relabel and reorder the removable core fields on the classic checkout. On the block checkout, hide or require Company, Address line 2 and Phone.

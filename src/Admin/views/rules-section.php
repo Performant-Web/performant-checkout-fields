@@ -57,6 +57,18 @@ $perfcf_cats    = is_array( $perfcf_cats ) ? $perfcf_cats : array();
 if ( $perfcf_product_ids ) {
 	_prime_post_caches( $perfcf_product_ids, false, false );
 }
+// The note shows unless the saved rule is enforced on the block checkout. With no saved rule, the owner may still pick a kind the document lacks.
+$perfcf_stored = null;
+foreach ( $perfcf_fields as $perfcf_candidate ) {
+	if ( $perfcf_editing && isset( $perfcf_candidate['key'] ) && $perfcf_candidate['key'] === $perfcf_key ) {
+		$perfcf_stored = $perfcf_candidate;
+	}
+}
+if ( is_array( $perfcf_stored ) && ( isset( $perfcf_stored['condition'] ) || isset( $perfcf_stored['cart'] ) ) ) {
+	$perfcf_show_note = ! \Performant\CheckoutFields\Blocks\Register::enforced( $perfcf_stored, $perfcf_fields );
+} else {
+	$perfcf_show_note = array() !== array_diff( array( 'value_contact', 'value_address', 'value_order', 'product_ids', 'category_ids' ), array_keys( \Performant\CheckoutFields\Blocks\Register::DOCUMENT_PATHS ) );
+}
 ?>
 <tr>
 	<th scope="row"><?php esc_html_e( 'Show this field', 'performant-checkout-fields-for-woocommerce' ); ?></th>
@@ -103,6 +115,8 @@ if ( $perfcf_product_ids ) {
 			</select>
 		</p>
 		<p class="description"><?php esc_html_e( 'Up to 20 products and categories.', 'performant-checkout-fields-for-woocommerce' ); ?></p>
-		<p class="description"><?php esc_html_e( 'On the block checkout this field is always shown and never required', 'performant-checkout-fields-for-woocommerce' ); ?></p>
+		<?php if ( $perfcf_show_note ) : ?>
+			<p class="description"><?php esc_html_e( 'On the block checkout this field is always shown and never required', 'performant-checkout-fields-for-woocommerce' ); ?></p>
+		<?php endif; ?>
 	</td>
 </tr>
