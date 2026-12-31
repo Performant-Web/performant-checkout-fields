@@ -21,6 +21,8 @@ const FIELDS = {
 		{ key: 'budget_tax', type: 'text', label: 'Budget tax', location: 'order', required: false, placeholder: '', options: [], condition: { field: 'budget_news', test: 'checked', value: '' } },
 	],
 };
+// Prints 1 when Blocks\Register::enforced() is true for the stored budget_cart field (F15, SPEC §10 v0.3).
+const ENFORCED_BUDGET_CART = `eval '$f = \\Performant\\CheckoutFields\\Fields\\Store::fields(); foreach ( $f as $x ) { if ( "budget_cart" === $x["key"] ) { echo (int) \\Performant\\CheckoutFields\\Blocks\\Register::enforced( $x, $f ); } }'`;
 // Guests see a "coming soon" page instead of the shop while this is "yes".
 const OPTIONS = [ 'woocommerce_coming_soon' ];
 
@@ -221,6 +223,9 @@ test.describe( 'Checkout page budgets', () => {
 				],
 			};
 			wpCli( `option update perfcf_fields ${ quote( JSON.stringify( withRule ) ) } --format=json` );
+			// Without this, a fallback to v0.2's shown-and-optional registration would pass the budget asserts below.
+			const enforced = wpCli( ENFORCED_BUDGET_CART ).trim();
+			expect( enforced, 'budget_cart is enforced on the block checkout (F15)' ).toBe( '1' );
 
 			const shopper = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 			for ( const id of cartIds ) {
