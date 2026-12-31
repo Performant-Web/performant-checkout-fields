@@ -11,14 +11,18 @@
 namespace Performant\CheckoutFields\Tests;
 
 use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields;
-use Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFieldsSchema\DocumentObject;
 use Automattic\WooCommerce\Blocks\Package;
 use Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils;
+use Automattic\WooCommerce\StoreApi\Routes\V1\Checkout;
 use Performant\CheckoutFields\Blocks\Register;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
 use WC_Product_Attribute;
 use WC_Product_Simple;
 use WC_Product_Variable;
 use WC_Product_Variation;
+use WP_REST_Request;
 use WP_UnitTestCase;
 
 /**
@@ -316,12 +320,13 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Build the checkout document the way WooCommerce does for a checkout request.
+	 * Build the checkout document through WooCommerce's own request mapping.
 	 *
-	 * Mirrors CheckoutTrait::get_document_object_from_rest_request() (src/StoreApi/Utilities/CheckoutTrait.php, line 491 in
-	 * WooCommerce 11.4.2): contact values go under customer.additional_fields, order values under checkout.additional_fields,
-	 * address values in the billing and shipping address. The cart part is read from WC()->cart by DocumentObject::get_cart_data()
-	 * (src/Blocks/Domain/Services/CheckoutFieldsSchema/DocumentObject.php). Validation::validate_document_object() evaluates rules against get_data().
+	 * Calls CheckoutTrait::get_document_object_from_rest_request() (src/StoreApi/Utilities/CheckoutTrait.php, line 492 in
+	 * WooCommerce 11.4.2) on the Store API checkout route, with a POST /wc/store/v1/checkout request. That mapping splits the
+	 * additional_fields by key: contact keys go under customer.additional_fields, order keys under checkout.additional_fields.
+	 * Address values are the billing and shipping address. The cart part is read from WC()->cart by DocumentObject::get_cart_data()
+	 * (src/Blocks/Domain/Services/CheckoutFieldsSchema/DocumentObject.php).
 	 *
 	 * @param array $contact Contact values.
 	 * @param array $address Address values, used for both addresses.
@@ -329,16 +334,18 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 	 * @return array The document.
 	 */
 	private function document( array $contact = array(), array $address = array(), array $order = array() ): array {
-		$document = new DocumentObject(
-			array(
-				'customer' => array(
-					'billing_address'   => $address,
-					'shipping_address'  => $address,
-					'additional_fields' => $contact,
-				),
-				'checkout' => array( 'additional_fields' => $order ),
-			)
-		);
+		$route      = ( new ReflectionClass( Checkout::class ) )->newInstanceWithoutConstructor();
+		$controller = new ReflectionProperty( Checkout::class, 'additional_fields_controller' );
+		$controller->setAccessible( true );
+		$controller->setValue( $route, Package::container()->get( CheckoutFields::class ) );
+
+		$request = new WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+		$request->set_param( 'billing_address', $address );
+		$request->set_param( 'shipping_address', $address );
+		$request->set_param( 'additional_fields', $contact + $order );
+
+		$mapping  = new ReflectionMethod( Checkout::class, 'get_document_object_from_rest_request' );
+		$document = $mapping->invoke( $route, $request );
 		return json_decode( wp_json_encode( $document->get_data() ), true );
 	}
 
