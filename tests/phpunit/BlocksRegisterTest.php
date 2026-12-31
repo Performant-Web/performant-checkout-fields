@@ -347,7 +347,6 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_product_rule_reads_no_terms() {
-		global $wpdb;
 		$product = new \WC_Product_Simple();
 		$product->save();
 		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array( $product->get_id() ), array() ) ) ) );
@@ -355,12 +354,44 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 		$order->update_meta_data( '_wc_other/perfcf/tax_id', 'TAX-1' );
 		WC()->cart->empty_cart();
 
-		$start = count( $wpdb->queries ?? array() );
+		// WordPress only keeps $wpdb->queries when SAVEQUERIES is set, which the PHPUnit bootstrap does not do.
+		// The query filter sees every statement whatever the setting, so the log is collected here.
+		$sql = array();
+		$log = static function ( $query ) use ( &$sql ) {
+			$sql[] = $query;
+			return $query;
+		};
+		add_filter( 'query', $log );
+		// The hook itself runs no SQL on this path, so a canary query proves the log is collecting at all.
+		$GLOBALS['wpdb']->get_var( 'SELECT 1' );
 		Register::drop_hidden_values( $order, new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) );
+		remove_filter( 'query', $log );
 
 		$this->assertSame( '', $order->get_meta( '_wc_other/perfcf/tax_id' ) );
-		$terms = array_filter( array_slice( (array) ( $wpdb->queries ?? array() ), $start ), static fn( $q ) => false !== stripos( $q[0], 'term_' ) );
-		$this->assertSame( array(), $terms );
+		$this->assertNotEmpty( $sql, 'No query was recorded, so the check below would prove nothing.' );
+		$this->assertSame( array(), array_values( array_filter( $sql, static fn( $q ) => false !== stripos( $q, 'term_' ) ) ) );
+	}
+
+	public function test_an_address_field_hidden_by_its_rule_loses_both_address_keys_and_its_label() {
+		$this->store( array( $this->field( 'size', 'contact', 'text' ), $this->field( 'tax_id', 'address', 'text', $this->cond( 'is', 'Business' ) ) ) );
+		wc_load_cart();
+		$order = new \WC_Order();
+		$order->update_meta_data( '_wc_billing/perfcf/tax_id', 'TAX-1' );
+		$order->update_meta_data( '_wc_shipping/perfcf/tax_id', 'TAX-1' );
+		$order->update_meta_data( '_wc_other/perfcf/size', 'Private' );
+		$order->update_meta_data(
+			Save::LABELS_META,
+			array(
+				'size'   => 'Size',
+				'tax_id' => 'Tax id',
+			)
+		);
+
+		do_action( 'woocommerce_store_api_checkout_update_order_from_request', $order, new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+
+		$this->assertSame( '', $order->get_meta( '_wc_billing/perfcf/tax_id' ) );
+		$this->assertSame( '', $order->get_meta( '_wc_shipping/perfcf/tax_id' ) );
+		$this->assertSame( array( 'size' => 'Size' ), (array) $order->get_meta( '_perfcf_labels' ) );
 	}
 
 	/**

@@ -50,8 +50,9 @@ final class Register {
 	public static function register(): void {
 		add_action( 'woocommerce_init', array( self::class, 'register_fields' ) );
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'save_labels' ), 10, 2 );
-		// Priority 11: after WooCommerce persists the additional fields (CheckoutTrait::update_order_from_request,
-		// persist_additional_fields_for_order, which runs before this action fires) and after save_labels.
+		// Priority 11: after WooCommerce persists the additional fields. In WooCommerce 11.4.2,
+		// src/StoreApi/Utilities/CheckoutTrait.php calls persist_additional_fields_for_order() at line 337 and
+		// fires this action at line 379, in the same update_order_from_request() call. Also after save_labels.
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'drop_hidden_values' ), 11, 2 );
 		foreach ( self::OPTIONS as $option ) {
 			add_filter( 'option_' . $option, array( self::class, 'filter_option' ), 10, 2 );
