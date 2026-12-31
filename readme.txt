@@ -49,7 +49,7 @@ Yes, on the classic checkout. Under "Show this field", choose "Only when…" and
 
 = Why is my conditional field always shown on the block checkout? =
 
-On the block checkout a rule is applied where WooCommerce's checkout gives the plugin what the rule reads: another added field's value and products in the cart. For any other rule, such as one on product categories, the field is always shown and never required, and the form says so under the rule. The classic checkout applies every rule.
+On the block checkout a rule is applied where WooCommerce's checkout gives the plugin what the rule reads: another added field's value and products in the cart. For any other rule, such as one on product categories, the field is always shown and never required, and the form says so under the rule. A rule naming a variable product is not applied there either: the block checkout lists the chosen variation, not its product. The classic checkout applies every rule.
 
 = What do the Checkout fields messages in Site Health mean? =
 
@@ -120,6 +120,7 @@ The `perfcf_express_methods` filter receives the ids of the payment gateways tha
 
 = 0.1.0 =
 * Block checkout: conditions and cart rules on another added field's value or on products are applied; other rules keep the field always shown and optional.
+* Block checkout: a cart rule naming a variable product keeps the field always shown and optional, so a variation in the cart no longer hides it.
 * Add text, select, checkbox, date, textarea and radio fields to the classic checkout, in billing, shipping or order notes.
 * Add text, select, checkbox, date, textarea and radio fields to the block checkout, in Contact, Address or Order information. A radio shows as a select and a textarea as a one-line text field there.
 * Hide, require, relabel and reorder the removable core fields on the classic checkout. On the block checkout, hide or require Company, Address line 2 and Phone.

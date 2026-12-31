@@ -237,13 +237,18 @@ final class Register {
 	}
 
 	/**
-	 * The schema for a cart rule: the cart holds one of the products or categories (SPEC F13, "or").
+	 * The schema for a cart rule: the cart holds one of the products or categories (SPEC F13, "or"); null when it
+	 * names a variable product.
 	 *
 	 * @param array<mixed> $field The field.
 	 * @param array<mixed> $paths Document paths.
 	 * @return array<string, mixed>|null
 	 */
 	private static function cart_rule( array $field, array $paths ) {
+		// The document lists a variation by its own id, never its parent's (SPEC §15 item 8): not pinned (F15).
+		if ( ! empty( $field['cart']['variable'] ) ) {
+			return null;
+		}
 		$any   = array();
 		$kinds = array(
 			'products'   => 'product_ids',

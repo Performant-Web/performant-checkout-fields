@@ -448,6 +448,21 @@ class DefinitionTest extends WP_UnitTestCase {
 		$this->assert_error( 'up to 20 products and categories', $this->validate( $this->when_cart( $twenty ) ) );
 	}
 
+	public function test_a_variable_product_in_a_cart_rule_is_recorded() {
+		if ( ! class_exists( 'WC_Product_Variable' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not loaded.' );
+		}
+		$variable = ( new \WC_Product_Variable() )->save();
+		$simple   = ( new \WC_Product_Simple() )->save();
+		$missing  = $simple + 1000;
+
+		$result = $this->validate( $this->when_cart( array( 'products' => array( $simple, $variable, $missing ) ) ) );
+		$this->assertSame( array( $variable ), $result['cart']['variable'] );
+
+		$result = $this->validate( $this->when_cart( array( 'products' => array( $simple, $missing ) ) ) );
+		$this->assertArrayNotHasKey( 'variable', $result['cart'], 'an empty list is not stored' );
+	}
+
 	public function test_condition_and_cart_together() {
 		$input         = $this->when_condition( 'name', 'empty', '', array( 'cart_on' => '1' ) );
 		$input['cart'] = array( 'categories' => array( '5' ) );

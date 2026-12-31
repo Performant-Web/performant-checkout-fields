@@ -61,6 +61,7 @@ final class Plugin {
 		Classic\Save::unregister();
 		Classic\Conditions::unregister();
 		Blocks\Register::unregister();
+		Fields\Store::unregister();
 		Express\Guard::unregister();
 		Orders\Display::unregister();
 		Privacy::unregister();
@@ -84,6 +85,7 @@ final class Plugin {
 		Classic\Save::register();
 		Classic\Conditions::register();
 		Blocks\Register::register();
+		Fields\Store::register();
 		Express\Guard::register();
 		Orders\Display::register();
 		Privacy::register();
