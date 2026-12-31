@@ -164,6 +164,39 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 		$this->assertFalse( Register::enforced( $category, array( $category ) ) );
 	}
 
+	public function test_a_cart_rule_naming_a_variable_product_is_not_enforced() {
+		$simple   = $this->field( 'po_number', 'order', 'text', array( 'required' => true ) + $this->cart( array( 3 ), array() ) );
+		$variable = $this->field( 'gift_note', 'order', 'text', array( 'required' => true ) + $this->cart( array( 3, 4 ), array() ) );
+		$alone    = $this->field( 'engraving', 'order', 'text', array( 'required' => true ) + $this->cart( array( 4 ), array() ) );
+
+		$variable['cart']['variable'] = array( 4 );
+		$alone['cart']['variable']    = array( 4 );
+		$fields                       = array( $simple, $variable, $alone );
+		$this->store( $fields );
+
+		$registered = array();
+		add_filter(
+			'perfcf_field_args',
+			static function ( $args ) use ( &$registered ) {
+				$registered[ $args['id'] ] = $args;
+				return $args;
+			}
+		);
+		Register::register_fields();
+
+		$this->assertTrue( Register::enforced( $simple, $fields ) );
+		$this->assertArrayHasKey( 'hidden', $registered['perfcf/po_number'] );
+		$named = array(
+			'gift_note' => $variable,
+			'engraving' => $alone,
+		);
+		foreach ( $named as $key => $field ) {
+			$this->assertFalse( Register::enforced( $field, $fields ), $key );
+			$this->assertFalse( $registered[ 'perfcf/' . $key ]['required'], $key );
+			$this->assertArrayNotHasKey( 'hidden', $registered[ 'perfcf/' . $key ], $key );
+		}
+	}
+
 	public function test_enforced_says_whether_the_whole_rule_can_be_written() {
 		$source = $this->field( 'size', 'contact' );
 		$field  = $this->field( 'po_number', 'order', 'text', $this->cond( 'any' ) );
@@ -328,6 +361,18 @@ class BlocksRegisterTest extends WP_UnitTestCase {
 	public function test_a_value_is_kept_when_the_field_is_not_enforced() {
 		// A category rule has no pinned document path, so it is not enforced: the field is shown and its value kept.
 		$this->store( array( $this->field( 'tax_id', 'order', 'text', $this->cart( array(), array( 9 ) ) ) ) );
+
+		$order = $this->order_with( array() );
+
+		$this->assertSame( 'TAX-1', $order->get_meta( '_wc_other/perfcf/tax_id' ) );
+	}
+
+	public function test_a_value_is_kept_when_the_rule_names_a_variable_product() {
+		$product = ( new \WC_Product_Variable() )->save();
+		$field   = $this->field( 'tax_id', 'order', 'text', $this->cart( array( $product ), array() ) );
+
+		$field['cart']['variable'] = array( $product );
+		$this->store( array( $field ) );
 
 		$order = $this->order_with( array() );
 

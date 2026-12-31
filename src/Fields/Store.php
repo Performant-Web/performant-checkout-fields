@@ -13,7 +13,7 @@ namespace Performant\CheckoutFields\Fields;
 final class Store {
 
 	const OPTION     = 'perfcf_fields';
-	const VERSION    = 1;
+	const VERSION    = 2;
 	const MAX_FIELDS = 30;
 
 	/**
@@ -131,6 +131,80 @@ final class Store {
 	}
 
 	/**
+	 * Hooks the writers that follow changes made outside our screen.
+	 */
+	public static function register(): void {
+		add_action( 'woocommerce_product_type_changed', array( self::class, 'product_type_changed' ), 10, 3 );
+	}
+
+	/**
+	 * Unhook (Plugin::reset()).
+	 */
+	public static function unregister(): void {
+		remove_action( 'woocommerce_product_type_changed', array( self::class, 'product_type_changed' ), 10 );
+	}
+
+	/**
+	 * A product a cart rule names became, or stopped being, variable: its id joins or leaves that rule's `variable`
+	 * list (SPEC F15). Fired by WooCommerce 11.4.2 in WC_Product_Data_Store_CPT::handle_updated_props()
+	 * (includes/data-stores/class-wc-product-data-store-cpt.php line 1257) with the new type, which is used rather
+	 * than a reload. The option is written once, and not at all for a product no rule names.
+	 *
+	 * @param mixed $product  The product.
+	 * @param mixed $from     Its old type.
+	 * @param mixed $to       Its new type.
+	 */
+	public static function product_type_changed( $product, $from = '', $to = '' ): void {
+		if ( ! is_object( $product ) || ! method_exists( $product, 'get_id' ) ) {
+			return;
+		}
+		$id      = (int) $product->get_id();
+		$data    = self::get();
+		$changed = false;
+		foreach ( $data['fields'] as $index => $field ) {
+			$products = isset( $field['cart']['products'] ) && is_array( $field['cart']['products'] ) ? array_map( 'intval', $field['cart']['products'] ) : array();
+			if ( ! in_array( $id, $products, true ) ) {
+				continue;
+			}
+			$cart = self::without_variable( $field['cart'], $id );
+			if ( 'variable' === $to ) {
+				$cart['variable'] = array_values( array_intersect( $products, array_merge( $cart['variable'] ?? array(), array( $id ) ) ) );
+			}
+			if ( $cart !== $field['cart'] ) {
+				$data['fields'][ $index ]['cart'] = $cart;
+				$changed                          = true;
+			}
+		}
+		if ( $changed ) {
+			self::save( $data );
+		}
+	}
+
+	/**
+	 * A cart rule with the id taken out of its `variable` list; the list is removed when left empty.
+	 *
+	 * @param array<mixed> $cart A cart rule.
+	 * @param int          $id   Product id.
+	 * @return array<mixed>
+	 */
+	private static function without_variable( array $cart, $id ) {
+		if ( ! isset( $cart['variable'] ) ) {
+			return $cart;
+		}
+		$variable = array();
+		foreach ( is_array( $cart['variable'] ) ? $cart['variable'] : array() as $kept ) {
+			if ( (int) $kept !== (int) $id ) {
+				$variable[] = (int) $kept;
+			}
+		}
+		unset( $cart['variable'] );
+		if ( array() !== $variable ) {
+			$cart['variable'] = $variable;
+		}
+		return $cart;
+	}
+
+	/**
 	 * Removes a deleted product's or category's id from every field's cart rule; writes the option only when an id
 	 * was there. A rule left with no ids keeps its `cart` key with two empty lists, which `Rules` reads as no rule
 	 * (SPEC F13: the field is then shown always), so checkout never checks whether an id still exists (SPEC §10).
@@ -162,7 +236,7 @@ final class Store {
 					'products'   => array(),
 					'categories' => array(),
 				),
-				$cart
+				'products' === $part ? self::without_variable( $cart, (int) $id ) : $cart
 			);
 
 			$changed = true;

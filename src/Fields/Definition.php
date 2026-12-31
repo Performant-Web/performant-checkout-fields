@@ -174,10 +174,10 @@ final class Definition {
 	}
 
 	/**
-	 * A checked cart rule: product and category ids, at most 20 together.
+	 * A checked cart rule: product and category ids, at most 20 together, and the variable products among them.
 	 *
 	 * @param array<mixed> $input The posted `cart` member.
-	 * @return array<string, int[]>|WP_Error
+	 * @return array<mixed>|WP_Error
 	 */
 	private static function cart( array $input ) {
 		$cart  = array(
@@ -190,6 +190,29 @@ final class Definition {
 		}
 		if ( $total > self::MAX_CART ) {
 			return self::error( sprintf( /* translators: %d: the most products and categories one field can use. */ __( 'You can choose up to %d products and categories. Remove one to add another.', 'performant-checkout-fields-for-woocommerce' ), self::MAX_CART ) );
+		}
+		return self::with_variable( $cart );
+	}
+
+	/**
+	 * The cart rule with `variable`, the named products that are variable, or without it when there are none. The
+	 * block checkout lists a variation by its own id, so it can't enforce such a rule (SPEC F15); the type is read
+	 * here, when the field is saved, so checkout reads no product (SPEC §10).
+	 *
+	 * @param array<mixed> $cart A cart rule.
+	 * @return array<mixed>
+	 */
+	public static function with_variable( array $cart ) {
+		unset( $cart['variable'] );
+		$variable = array();
+		foreach ( isset( $cart['products'] ) && is_array( $cart['products'] ) ? $cart['products'] : array() as $id ) {
+			$product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) $id ) : null;
+			if ( is_object( $product ) && method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) ) {
+				$variable[] = (int) $id;
+			}
+		}
+		if ( array() !== $variable ) {
+			$cart['variable'] = $variable;
 		}
 		return $cart;
 	}

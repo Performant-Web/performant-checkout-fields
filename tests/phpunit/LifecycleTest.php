@@ -25,7 +25,7 @@ class LifecycleTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		Lifecycle::override_wc_version( null );
-		Lifecycle::set_migrations( array() );
+		Lifecycle::set_migrations( null );
 		Store::flush();
 		parent::tear_down();
 	}
@@ -96,7 +96,7 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		Lifecycle::maybe_upgrade();
 		$this->assertSame( 1, $ran );
-		$this->assertSame( 1, get_option( Store::OPTION )['version'] );
+		$this->assertSame( Store::VERSION, get_option( Store::OPTION )['version'] );
 		$this->assertSame( 'migrated', get_option( Store::OPTION )['fields'][0]['label'] );
 
 		Lifecycle::maybe_upgrade();
@@ -121,6 +121,46 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::maybe_upgrade();
 
 		$this->assertSame( array( 1 ), $order, 'only migrations above the stored version run' );
+	}
+
+	public function test_the_upgrade_records_the_variable_products_of_each_cart_rule() {
+		if ( ! class_exists( 'WC_Product_Variable' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not loaded.' );
+		}
+		$variable = ( new \WC_Product_Variable() )->save();
+		$simple   = ( new \WC_Product_Simple() )->save();
+		$cart     = static function ( array $products ) {
+			return array(
+				'products'   => $products,
+				'categories' => array(),
+			);
+		};
+		update_option(
+			Store::OPTION,
+			array(
+				'version' => 1,
+				'fields'  => array(
+					array(
+						'key'  => 'gift_note',
+						'cart' => $cart( array( $simple, $variable ) ),
+					),
+					array(
+						'key'  => 'po_number',
+						'cart' => $cart( array( $simple ) ),
+					),
+					array( 'key' => 'plain' ),
+				),
+			),
+			true
+		);
+
+		Lifecycle::maybe_upgrade();
+		$fields = get_option( Store::OPTION )['fields'];
+
+		$this->assertSame( Store::VERSION, get_option( Store::OPTION )['version'] );
+		$this->assertSame( array( $variable ), $fields[0]['cart']['variable'] );
+		$this->assertSame( $cart( array( $simple ) ), $fields[1]['cart'] );
+		$this->assertSame( array( 'key' => 'plain' ), $fields[2] );
 	}
 
 	/**

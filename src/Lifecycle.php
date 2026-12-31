@@ -25,12 +25,11 @@ final class Lifecycle {
 	const UNINSTALL_BATCH = 500;
 
 	/**
-	 * Migrations, `version => callable( array $option ): array`. Each brings the raw option up to its version.
-	 * Version 1 is the first shape, so there are none yet.
+	 * Test seam: migrations to use instead of migrations(); null uses them.
 	 *
-	 * @var array<int, callable>
+	 * @var array<int, callable>|null
 	 */
-	private static $migrations = array();
+	private static $migrations = null;
 
 	/**
 	 * Test seam: a WooCommerce version to use instead of WC_VERSION; '' means not loaded.
@@ -80,7 +79,7 @@ final class Lifecycle {
 
 		$data       = get_option( Store::OPTION, array() );
 		$data       = is_array( $data ) ? $data : array();
-		$migrations = self::$migrations;
+		$migrations = self::$migrations ?? self::migrations();
 		ksort( $migrations );
 		foreach ( $migrations as $version => $migration ) {
 			if ( $version > $stored && $version <= Store::VERSION ) {
@@ -90,6 +89,33 @@ final class Lifecycle {
 
 		Store::flush();
 		Store::save( $data );
+	}
+
+	/**
+	 * Migrations, `version => callable( array $option ): array`. Each brings the raw option up to its version.
+	 * Version 1 is the first shape.
+	 *
+	 * @return array<int, callable>
+	 */
+	private static function migrations(): array {
+		return array(
+			2 => array( self::class, 'record_variable_products' ),
+		);
+	}
+
+	/**
+	 * Version 2: each cart rule records its variable products (SPEC F15), read once here so checkout reads none.
+	 *
+	 * @param array<mixed> $data The raw option.
+	 * @return array<mixed>
+	 */
+	public static function record_variable_products( array $data ): array {
+		foreach ( isset( $data['fields'] ) && is_array( $data['fields'] ) ? $data['fields'] : array() as $index => $field ) {
+			if ( is_array( $field ) && isset( $field['cart'] ) && is_array( $field['cart'] ) ) {
+				$data['fields'][ $index ]['cart'] = Fields\Definition::with_variable( $field['cart'] );
+			}
+		}
+		return $data;
 	}
 
 	/**
@@ -175,13 +201,13 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Test seam: replaces the migration list.
+	 * Test seam: replaces the migration list (null restores it).
 	 *
 	 * @internal
-	 * @param array<int, callable> $migrations Migrations, `version => callable`.
+	 * @param array<int, callable>|null $migrations Migrations, `version => callable`.
 	 * @return void
 	 */
-	public static function set_migrations( array $migrations ) {
+	public static function set_migrations( ?array $migrations ) {
 		self::$migrations = $migrations;
 	}
 

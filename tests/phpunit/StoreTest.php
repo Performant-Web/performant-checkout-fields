@@ -23,7 +23,7 @@ class StoreTest extends WP_UnitTestCase {
 
 	private function empty_shape() {
 		return array(
-			'version'      => 1,
+			'version'      => Store::VERSION,
 			'fields'       => array(),
 			'core'         => array(),
 			'order'        => array(),
@@ -195,6 +195,88 @@ class StoreTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 9 ), Store::fields()[0]['cart']['categories'] );
 		$this->assertSame( array( 5 ), Store::fields()[0]['cart']['products'] );
+	}
+
+	public function test_a_named_product_made_variable_updates_the_rule_with_one_write() {
+		$this->needs_woocommerce();
+		$product = new \WC_Product_Simple();
+		$product->save();
+		$id = $product->get_id();
+		$this->save_rules(
+			array(
+				'a' => array( array( 5, $id ), array() ),
+				'b' => array( array( $id ), array() ),
+				'c' => array( array( 5 ), array() ),
+			)
+		);
+		$writes = $this->count_writes();
+
+		$variable = new \WC_Product_Variable( $id );
+		$variable->save();
+		$fields = Store::fields();
+
+		$this->assertSame( 1, $writes() );
+		$this->assertSame( array( $id ), $fields[0]['cart']['variable'] );
+		$this->assertSame( array( $id ), $fields[1]['cart']['variable'] );
+		$this->assertArrayNotHasKey( 'variable', $fields[2]['cart'] );
+
+		do_action( 'woocommerce_product_type_changed', $variable, 'variable', 'simple' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+		$this->assertArrayNotHasKey( 'variable', Store::fields()[0]['cart'], 'an empty list is removed' );
+	}
+
+	public function test_changing_a_product_no_rule_names_writes_nothing() {
+		$this->needs_woocommerce();
+		$product = new \WC_Product_Simple();
+		$product->save();
+		$this->save_rules( array( 'a' => array( array( $product->get_id() + 1000 ), array() ) ) );
+		$writes = $this->count_writes();
+
+		$variable = new \WC_Product_Variable( $product->get_id() );
+		$variable->save();
+
+		$this->assertSame( 0, $writes() );
+	}
+
+	public function test_deleting_a_variable_product_drops_it_from_the_variable_list() {
+		$this->needs_woocommerce();
+		$product = ( new \WC_Product_Variable() )->save();
+		$field   = $this->field( 'a' );
+
+		$field['cart'] = array(
+			'products'   => array( 5, $product ),
+			'categories' => array(),
+			'variable'   => array( $product ),
+		);
+		$this->assertTrue( Store::save( array( 'fields' => array( $field ) ) ) );
+
+		wp_delete_post( $product, true );
+
+		$this->assertSame(
+			array(
+				'products'   => array( 5 ),
+				'categories' => array(),
+			),
+			Store::fields()[0]['cart']
+		);
+	}
+
+	/**
+	 * Counts writes of the option from now on.
+	 *
+	 * @return callable(): int
+	 */
+	private function count_writes() {
+		$writes = 0;
+		add_filter(
+			'pre_update_option_' . Store::OPTION,
+			static function ( $value ) use ( &$writes ) {
+				++$writes;
+				return $value;
+			}
+		);
+		return static function () use ( &$writes ) {
+			return $writes;
+		};
 	}
 
 	/**
