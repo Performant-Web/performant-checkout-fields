@@ -8,7 +8,6 @@
 namespace Performant\CheckoutFields\Tests;
 
 use Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController;
-use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
 use Performant\CheckoutFields\Fields\Store;
 use WC_Order;
 use WP_Error;
@@ -468,7 +467,6 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	 * @param bool $on Whether HPOS is on.
 	 */
 	private function use_hpos( $on ) {
-		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
 		$value = $on ? 'yes' : 'no';
 		add_filter(
 			'pre_option_' . CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION,

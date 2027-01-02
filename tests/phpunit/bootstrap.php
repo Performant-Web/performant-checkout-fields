@@ -35,11 +35,15 @@ tests_add_filter(
 );
 
 // WooCommerce's tables in the test database, as its own test suite creates them.
+// The HPOS order tables are created here too, not inside a test: the WordPress test case turns any CREATE TABLE
+// run in a test into a TEMPORARY table, and MySQL can't read one temporary table twice in a query (HPOS's order
+// query joins its address table to itself), so the tests would fail on MySQL 8.0 and 8.4 only.
 tests_add_filter(
 	'setup_theme',
 	static function () {
 		if ( class_exists( 'WC_Install' ) ) {
 			WC_Install::install();
+			wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class )->create_database_tables();
 			// Headers are already sent in a test run: no session cookie at logout.
 			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
 		}
