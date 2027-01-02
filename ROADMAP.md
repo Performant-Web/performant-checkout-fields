@@ -10,4 +10,4 @@
 
 **Then: v0.3** (banked, `priority:3`, after v0.2): conditions and cart rules on the block checkout (SPEC F15, §15 item 8), in two steps: step 1 the contract test that pins which keys WooCommerce's checkout document exposes, step 2 `Blocks\Register` maps only those keys to `hidden` and `required` rules. The planner files the two issues after the SPEC change merges.
 
-**Next:** feedback from the first users, then the Pro candidates (in the Pro repo, once v0.1 ships). Not in v0.2 and waiting for Mike: file upload, price-changing fields, multi-select (SPEC §7, §15 item 9).
+**Next:** feedback from the first users, then the Pro candidates (in the Pro repo, once v0.1 ships). Decided by Mike, 2027-01-02 (#152): file upload is not doing; price-changing fields are a Pro candidate (Pro repo, not built here); multi-select waits until a user asks (SPEC §7, §15 item 9).

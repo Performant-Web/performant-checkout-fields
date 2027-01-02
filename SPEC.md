@@ -65,7 +65,7 @@ WooCommerce's checkout asks for fields many stores don't need (company, phone, a
 | Conditional logic (show a field when another has a value) | **v0.2**, classic checkout; **v0.3**, block checkout (where WooCommerce's document exposes the value) | F12, F15 |
 | More field types | **v0.2**: textarea and radio (not multi-select) | F14 |
 | Per-product and per-category fields | **v0.2**, classic checkout; **v0.3**, block checkout (same proof rule as F15) | F13, F15 |
-| File upload | not in v0.2: Mike decides (PR description) | §7 |
+| File upload | not doing (Mike, 2027-01-02) | §7 |
 
 ## 5. Search keywords
 
@@ -117,7 +117,7 @@ Each has a test in §12.
 | Block checkout: conditions and cart rules (**v0.3**, F15) | Not in v0.2: the field is shown and not required there. In v0.3, in two steps: a rule is enforced on the block checkout only for the values the step 1 contract test proves WooCommerce's checkout document exposes (§15 item 8); any rule not proven stays shown and optional |
 | Multi-select type (**v0.2** candidate) | Not in v0.2: no block type, and a value that is a list needs its own storage shape (§15 item 9) |
 
-**Not in v0.2, and not decided here** (listed for Mike in the PR; nothing below is written as a feature): file upload (stores files and new personal data; legal and storage rules); price-changing fields (touches what the shopper pays); making any protected field removable or optional (conflicts with §6 item 1; §15 item 4 waits for feedback). **Still not doing:** reordering core fields on the block checkout; separate shipping and billing values for one added field on the block checkout (both are WooCommerce's limits, §15 item 1).
+**Decided by Mike, 2027-01-02** (issue #152): file upload is not in the free plugin and stays not doing (it stores files and new personal data; legal and storage rules). Price-changing fields are a Pro candidate: nothing is built in this repo. Multi-select waits until a user asks for it (§15 item 9). Nothing below is written as a feature: making any protected field removable or optional (conflicts with §6 item 1; §15 item 4 waits for feedback). **Still not doing:** reordering core fields on the block checkout; separate shipping and billing values for one added field on the block checkout (both are WooCommerce's limits, §15 item 1).
 
 ## 8. User flows and acceptance criteria
 
@@ -363,7 +363,7 @@ v0.2 questions (item 6 is skipped on purpose: §4 refers to an "item 6" that thi
      - Added-field value, contact location: `customer.additional_fields["<id>"]`. Order location: `checkout.additional_fields["<id>"]`. Address location: `customer.billing_address["<id>"]` and `customer.shipping_address["<id>"]`. Test: `WooCommerceContractTest::test_document_holds_added_field_values_at_pinned_paths`.
      - Cart item product ids: `cart.items`, an array of ids with one entry per unit. A variation appears as its own variation id; its parent id is **not** in the list, so a cart rule on a product must also match a variation's parent through a second step the document cannot do: **not pinned for variations** (simple products are pinned). Test: `WooCommerceContractTest::test_document_lists_cart_product_ids_in_cart_items`.
      - Category ids: **not pinned.** The document has no category key; the test asserts the cart part has exactly the keys `coupons, extensions, items, items_count, items_type, items_weight, needs_shipping, prefers_collection, shipping_rates, totals`. Test: `WooCommerceContractTest::test_document_has_no_category_ids`.
-9. **Multi-select.** Needs a stored shape for a list and has no block type. Left out of v0.2; revisit with feedback.
+9. **Multi-select.** Needs a stored shape for a list and has no block type. Left out of v0.2. Decided by Mike, 2027-01-02: wait until a user asks for it.
 10. **How the required error is lifted on the classic checkout.** Settled (WooCommerce 11.4.1, the version `bin/dev up` installs, checked 2026-12-27): remove WooCommerce's error after validation; the field array is not changed from the posted values. `validate_posted_data()` adds `<field key>_required` (item 2) before `woocommerce_after_checkout_validation`, and `WP_Error::remove( '<field key>_required' )` in that action leaves no error. `Classic\Save::validate()` removes `perfcf_<key>_required` (and `perfcf_shipping_<key>_required` for the shipping copy) for a field that does not apply, as `Express\Guard::release()` already does. Test: `CartContractTest::test_removing_the_required_code_leaves_no_error`.
 
 ## 16. Sources
