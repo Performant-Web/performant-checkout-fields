@@ -186,8 +186,7 @@ class ExpressGuardTest extends WP_UnitTestCase {
 		$checkout = WC()->checkout();
 		$data     = $checkout->get_posted_data();
 		$errors   = new WP_Error();
-		$method   = new \ReflectionMethod( $checkout, 'validate_checkout' );
-		$method->setAccessible( true );
+		$method   = perfcf_accessible( new \ReflectionMethod( $checkout, 'validate_checkout' ) );
 		$method->invokeArgs( $checkout, array( &$data, &$errors ) );
 		return array( $data, array_map( 'wp_strip_all_tags', $errors->get_error_messages() ) );
 	}
@@ -224,8 +223,7 @@ class ExpressGuardTest extends WP_UnitTestCase {
 	}
 
 	private function reset_checkout_fields() {
-		$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
-		$property->setAccessible( true );
+		$property = perfcf_accessible( new \ReflectionProperty( WC()->checkout(), 'fields' ) );
 		$property->setValue( WC()->checkout(), null );
 	}
 

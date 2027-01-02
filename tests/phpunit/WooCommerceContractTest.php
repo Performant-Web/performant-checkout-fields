@@ -335,8 +335,7 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 	 */
 	private function document( array $contact = array(), array $address = array(), array $order = array() ): array {
 		$route      = ( new ReflectionClass( Checkout::class ) )->newInstanceWithoutConstructor();
-		$controller = new ReflectionProperty( Checkout::class, 'additional_fields_controller' );
-		$controller->setAccessible( true );
+		$controller = perfcf_accessible( new ReflectionProperty( Checkout::class, 'additional_fields_controller' ) );
 		$controller->setValue( $route, Package::container()->get( CheckoutFields::class ) );
 
 		$request = new WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
@@ -344,7 +343,7 @@ class WooCommerceContractTest extends WP_UnitTestCase {
 		$request->set_param( 'shipping_address', $address );
 		$request->set_param( 'additional_fields', $contact + $order );
 
-		$mapping  = new ReflectionMethod( Checkout::class, 'get_document_object_from_rest_request' );
+		$mapping  = perfcf_accessible( new ReflectionMethod( Checkout::class, 'get_document_object_from_rest_request' ) );
 		$document = $mapping->invoke( $route, $request );
 		return json_decode( wp_json_encode( $document->get_data() ), true );
 	}

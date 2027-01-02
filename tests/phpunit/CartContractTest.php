@@ -124,11 +124,11 @@ class CartContractTest extends WP_UnitTestCase {
 
 		$checkout = WC()->checkout();
 		// WooCommerce builds the field list once; drop it so the filter above is applied.
-		$fields = new ReflectionProperty( $checkout, 'fields' );
+		$fields = perfcf_accessible( new ReflectionProperty( $checkout, 'fields' ) );
 		$fields->setValue( $checkout, null );
 		$data     = $checkout->get_posted_data();
 		$errors   = new WP_Error();
-		$validate = new ReflectionMethod( $checkout, 'validate_posted_data' );
+		$validate = perfcf_accessible( new ReflectionMethod( $checkout, 'validate_posted_data' ) );
 		$validate->invokeArgs( $checkout, array( &$data, &$errors ) );
 		remove_filter( 'woocommerce_checkout_fields', $add );
 

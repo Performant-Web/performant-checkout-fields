@@ -48,8 +48,7 @@ class SorterTest extends WP_UnitTestCase {
 	private function forget_wc_caches() {
 		foreach ( array( array( WC()->checkout(), 'fields' ), array( WC()->countries, 'locale' ), array( WC()->countries, 'default_address_fields' ) ) as $pair ) {
 			if ( property_exists( $pair[0], $pair[1] ) ) {
-				$property = new \ReflectionProperty( $pair[0], $pair[1] );
-				$property->setAccessible( true );
+				$property = perfcf_accessible( new \ReflectionProperty( $pair[0], $pair[1] ) );
 				$property->setValue( $pair[0], 'fields' === $pair[1] ? null : array() );
 			}
 		}

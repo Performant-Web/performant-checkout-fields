@@ -314,8 +314,7 @@ class DefinitionTest extends WP_UnitTestCase {
 	 * WC_Checkout caches its fields for the request; a test that filters them clears the cache.
 	 */
 	private function reset_checkout_fields() {
-		$property = new \ReflectionProperty( \WC_Checkout::class, 'fields' );
-		$property->setAccessible( true );
+		$property = perfcf_accessible( new \ReflectionProperty( \WC_Checkout::class, 'fields' ) );
 		$property->setValue( WC()->checkout(), null );
 	}
 

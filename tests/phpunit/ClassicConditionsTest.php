@@ -32,8 +32,7 @@ class ClassicConditionsTest extends WP_UnitTestCase {
 		wp_dequeue_script( 'perfcf-conditions' );
 		wp_deregister_script( 'perfcf-conditions' );
 		if ( function_exists( 'WC' ) ) {
-			$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
-			$property->setAccessible( true );
+			$property = perfcf_accessible( new \ReflectionProperty( WC()->checkout(), 'fields' ) );
 			$property->setValue( WC()->checkout(), null );
 		}
 		parent::tear_down();
@@ -125,8 +124,7 @@ class ClassicConditionsTest extends WP_UnitTestCase {
 	}
 
 	private function fields() {
-		$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
-		$property->setAccessible( true );
+		$property = perfcf_accessible( new \ReflectionProperty( WC()->checkout(), 'fields' ) );
 		$property->setValue( WC()->checkout(), null );
 		return WC()->checkout()->get_checkout_fields();
 	}

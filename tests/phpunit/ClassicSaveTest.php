@@ -33,8 +33,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 		if ( function_exists( 'WC' ) ) {
 			WC()->cart->empty_cart();
 			remove_all_filters( 'pre_option_' . CustomOrdersTableController::CUSTOM_ORDERS_TABLE_USAGE_ENABLED_OPTION );
-			$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
-			$property->setAccessible( true );
+			$property = perfcf_accessible( new \ReflectionProperty( WC()->checkout(), 'fields' ) );
 			$property->setValue( WC()->checkout(), null );
 		}
 		delete_option( Store::OPTION );
@@ -427,8 +426,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 		$checkout = WC()->checkout();
 		$data     = $checkout->get_posted_data();
 		$errors   = new WP_Error();
-		$method   = new \ReflectionMethod( $checkout, 'validate_checkout' );
-		$method->setAccessible( true );
+		$method   = perfcf_accessible( new \ReflectionMethod( $checkout, 'validate_checkout' ) );
 		$method->invokeArgs( $checkout, array( &$data, &$errors ) );
 		return $errors->get_error_codes();
 	}
@@ -444,8 +442,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 		$checkout = WC()->checkout();
 		$data     = $checkout->get_posted_data();
 		$errors   = new WP_Error();
-		$method   = new \ReflectionMethod( $checkout, 'validate_checkout' );
-		$method->setAccessible( true );
+		$method   = perfcf_accessible( new \ReflectionMethod( $checkout, 'validate_checkout' ) );
 		$method->invokeArgs( $checkout, array( &$data, &$errors ) );
 		return array_map( 'wp_strip_all_tags', $errors->get_error_messages() );
 	}
@@ -484,8 +481,7 @@ class ClassicSaveTest extends WP_UnitTestCase {
 	private function store( array $fields ) {
 		update_option( Store::OPTION, array( 'fields' => $fields ), true );
 		Store::flush();
-		$property = new \ReflectionProperty( WC()->checkout(), 'fields' );
-		$property->setAccessible( true );
+		$property = perfcf_accessible( new \ReflectionProperty( WC()->checkout(), 'fields' ) );
 		$property->setValue( WC()->checkout(), null );
 	}
 
